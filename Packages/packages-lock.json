@@ -308,13 +308,13 @@
       "url": "https://packages.unity.com"
     },
     "io.github.hatayama.uloopmcp": {
-      "version": "3.11.0",
+      "version": "3.24.0",
       "depth": 0,
       "source": "registry",
       "dependencies": {
-        "com.unity.nuget.mono-cecil": "1.11.6",
+        "com.unity.ugui": "1.0.0",
         "com.unity.nuget.newtonsoft-json": "3.2.1",
-        "com.unity.ugui": "1.0.0"
+        "com.unity.nuget.mono-cecil": "1.11.6"
       },
       "url": "https://package.openupm.com"
     },
