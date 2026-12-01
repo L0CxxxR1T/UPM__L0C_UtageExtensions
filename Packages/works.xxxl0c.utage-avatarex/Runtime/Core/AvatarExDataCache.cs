@@ -54,7 +54,7 @@ namespace XXXL0C.UtagePlugins.AvatarEx
                     if (spriteToTag.ContainsKey(sprite))
                     {
                         // 同一スプライトが複数カテゴリに属している構成（通常は起きない）。先勝ちにする
-                        WarningOnce($"dup-sprite:{sprite.GetInstanceID()}",
+                        WarningOnce($"dup-sprite:{sprite.GetEntityId()}",
                             $"スプライト \"{sprite.name}\" が複数のカテゴリに属しています。先に見つかったタグを優先します。", data);
                         continue;
                     }

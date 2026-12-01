@@ -57,7 +57,7 @@ namespace XXXL0C.UtagePlugins.AvatarEx.Editor
             var parts = new List<string>();
             foreach (AvatarData.Category category in data.categories)
             {
-                var spriteIds = category.Sprites.Select(s => s == null ? 0 : s.GetInstanceID());
+                var spriteIds = category.Sprites.Select(s => s == null ? EntityId.None : s.GetEntityId());
                 parts.Add($"{category.Tag}:{category.SortOrder}:[{string.Join(",", spriteIds)}]");
             }
             return string.Join(";", parts);
