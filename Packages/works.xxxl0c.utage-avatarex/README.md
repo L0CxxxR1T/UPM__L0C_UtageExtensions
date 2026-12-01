@@ -6,7 +6,9 @@ Utageノベルゲームエンジン用のAvatar機能拡張です。パーツ（
 
 ## 機能
 
-- 新規FileType `AvatarEx` を追加。既存の `FileType=Avatar` / `AvatarData` には一切影響しません
+- 新規FileType `AvatarEx` を追加。既定では `FileType=Avatar` も AvatarEx として扱うため、既存の
+  Characterシートを書き換えずに `FileName` を `AvatarExData` に差し替えるだけで使える。通常の
+  `AvatarData` を指定した行は従来どおり表示される
 - パーツ単位のブレンドモード: `Normal`（既定）/ `Multiply` / `Additive` / `Screen`
 - パーツ単位のクリッピングマスク: 他のパーツ（タグ）の現在表示中スプライトのアルファを流用（専用マスク
   画像は不要）。最大3ソースまで指定でき、OR（最大値）合成・反転（`InvertMask`）に対応
@@ -60,13 +62,15 @@ Utageノベルゲームエンジン用のAvatar機能拡張です。パーツ（
    `AvatarExCustomCommandManager` を追加**する
    - `Add Component > UtageAvatarEx > Avatar Ex Custom Command Manager`
    - 既存の `FmodCustomCommandManager` 等と同じヒエラルキーに置いて問題ない
-2. `AvatarExCustomCommandManager` を追加したシーンを開いた状態で **All Import** を行う
+2. `FileType=Avatar` も AvatarEx として扱うかを `Override Avatar File Type`（既定オン）で選ぶ。
+   オフにすると `FileType=AvatarEx` の行だけが対象になる
+3. `AvatarExCustomCommandManager` を追加したシーンを開いた状態で **All Import** を行う
    （FMODプラグインの `FmodParam` コマンドと同様、`FileType=AvatarEx` の解決に必要）
 
 ### 4. シナリオシートへの記述
 
 Character シートに、通常の `FileType=Avatar` と同じ列構成で行を追加し、`FileType` に `AvatarEx` を
-指定する。
+指定する。`Override Avatar File Type` がオンなら `FileType=Avatar` のままでもよい。
 
 ```csv
 CharacterName,NameText,Pattern,FileName,FileType,body,eye,brow,hair,cheek
@@ -91,7 +95,10 @@ CharacterName,NameText,Pattern,FileName,FileType,body,eye,brow,hair,cheek
 
 - `AvatarExCustomCommandManager`（`Utage.AdvCustomCommandManager` 継承）が `OnBootInit()` で
   `AdvGraphicInfo.CallbackCreateCustom` に登録し、`FileType=="AvatarEx"` を
-  `AdvGraphicObjectAvatarEx` に解決する。PlayMode開始のたびにコールバックがリセットされるため、
+  `AdvGraphicObjectAvatarEx` に解決する。`Override Avatar File Type` がオンなら `FileType=="Avatar"`
+  も同じ型に解決する（他のプラグインが先に `Avatar` を差し替えていればそちらを優先する）。
+  `AvatarData` が `AvatarExData` でない場合、`AvatarExPostProcessor` は何もしないので見た目は
+  素の Avatar と変わらない。PlayMode開始のたびにコールバックがリセットされるため、
   `OnBootInit()` のたびに `-=;+=` で登録し直す（多重登録を避けつつ再登録する）
 - `AdvGraphicObjectAvatarEx`（`AdvGraphicObjectAvatar` 継承）は `AddGraphicComponentOnInit()` で
   基底の初期化（`AvatarImage` 等の生成）の後に `AvatarExPostProcessor` を追加するだけで、Utage本体の

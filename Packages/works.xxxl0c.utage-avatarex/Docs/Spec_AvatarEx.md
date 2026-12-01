@@ -12,17 +12,21 @@ Utage の Avatar 機能（`FileType=Avatar` / `AvatarData`）を拡張し、パ�
   現在表示中スプライトのアルファ値で切り抜く。反転（マスク外を表示）にも対応する。
 - 適用単位は **Category（タグ）単位**。アバター全体に一括で効果をかけたい場合は本拡張の対象外とし、
   Utage 既存の RenderTexture 経由の仕組み（`EnableRenderTexture` / `AdvEffectColor` 等）を使う。
-- Utage 本体（`Assets/Utage` 以下）は一切改変しない。既存の `FileType=Avatar` / `AvatarData` にも
-  影響を与えない。
+- Utage 本体（`Assets/Utage` 以下）は一切改変しない。
+- `AvatarExCustomCommandManager` の `Override Avatar File Type`（既定オン）が有効なら、
+  `FileType=Avatar` の行も `AdvGraphicObjectAvatarEx` で生成する。`FileName` が通常の `AvatarData`
+  を指していれば後処理は何もしないため、表示は素の Avatar と変わらない。
 
 ## 2. 全体アーキテクチャ
 
 ```
-Character シート: FileType=AvatarEx, FileName=xxx.asset（AvatarExData）
+Character シート: FileType=AvatarEx（または Avatar）, FileName=xxx.asset（AvatarExData）
         │
         ▼
 AdvGraphicInfo.CallbackCreateCustom  ← 静的コールバックに登録（Utage本体は非改変）
         │  FileType=="AvatarEx" のとき typeof(AdvGraphicObjectAvatarEx) を返す
+        │  Override Avatar File Type がオンなら FileType=="Avatar" も同様
+        │  （他のコールバックが先に型を決めていればそちらを優先する）
         ▼
 AdvGraphicObjectAvatarEx : AdvGraphicObjectAvatar
         │  AddGraphicComponentOnInit() を override して基底の初期化に追加コンポーネントを足す
@@ -253,7 +257,8 @@ Alpha側のブレンド（ブレンドモードに依存せず、描画先で決
 AvatarExData`）を取得し、`AvatarImage` の子（`childRoot`。private プロパティのため
 `transform.Find("childRoot")` で辿る）配下の各パーツ `Image` に対して以下を行う。
 
-0. `avatar.AvatarData` が `AvatarExData` でなければ何もしない（既存 `FileType=Avatar` には無関係）。
+0. `avatar.AvatarData` が `AvatarExData` でなければ何もしない（`FileType=Avatar` の差し替えで通常の
+   `AvatarData` が渡された場合も、ここで素の Avatar と同じ表示になる）。
    自身が RenderTexture 空間内（`AdvGraphicObjectAvatarEx` から渡される `isRenderTextureSpace`
    フラグ、または `GetComponentInParent<AdvRenderTextureSpace>()` での自動判定）かどうかを
    保持しておき、5.1節のAlpha側ブレンド選択に使う。

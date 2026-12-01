@@ -12,7 +12,7 @@ namespace XXXL0C.UtagePlugins.AvatarEx
 {
     /// <summary>
     /// AvatarData を拡張し、パーツ（Category＝タグ）単位のブレンドモード・クリッピングマスク設定を追加する
-    /// FileType=AvatarEx として Character シートから参照される
+    /// Character シートの FileType=AvatarEx（設定により FileType=Avatar も）の行から参照される
     /// </summary>
     [CreateAssetMenu(menuName = "UtageExtension/AvatarExData")]
     public class AvatarExData : AvatarData

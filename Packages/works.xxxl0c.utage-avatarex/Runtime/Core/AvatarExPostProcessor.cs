@@ -74,7 +74,7 @@ namespace XXXL0C.UtagePlugins.AvatarEx
             AvatarExData avatarExData = avatar.AvatarData as AvatarExData;
             if (avatarExData == null)
             {
-                // 素の AvatarData（FileType=Avatar）が刺さっている場合は何もしない
+                // FileType=Avatar の差し替えで素の AvatarData が刺さっている場合は何もしない
                 return;
             }
 
