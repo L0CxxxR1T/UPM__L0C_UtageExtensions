@@ -53,7 +53,7 @@ namespace XXXL0C.UtagePlugins.AvatarEx
             }
         }
 
-        // 0.1.x までのタグ単位設定。読み込み時に FolderExtraSettings へ移行するためだけに残している
+        // 0.2.x までのタグ単位設定。読み込み時に FolderExtraSettings へ移行するためだけに残している
         [Serializable]
         class LegacyTagSetting
         {

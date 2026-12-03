@@ -109,7 +109,7 @@ public enum AvatarExBlendMode
 
 ### 3.3 タグ単位の旧設定からの移行
 
-0.1.x はタグ単位の `PartExtraSettings`（`tag` / `blendMode` / `clipMaskSourceTags` / `invertMask`）を
+0.2.x 以前はタグ単位の `PartExtraSettings`（`tag` / `blendMode` / `clipMaskSourceTags` / `invertMask`）を
 保存していた。`AvatarExData` は `ISerializationCallbackReceiver.OnAfterDeserialize` で旧設定を見つけると、
 `FolderExtraSettings` が空の場合に限り次の規則で移行し、旧設定を空にする。
 
