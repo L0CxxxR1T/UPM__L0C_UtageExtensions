@@ -1,6 +1,6 @@
 # Utage AvatarEx 拡張プラグイン
 
-Utageノベルゲームエンジン用のAvatar機能拡張です。パーツ（Category＝タグ）単位で **ブレンドモード**
+Utageノベルゲームエンジン用のAvatar機能拡張です。パーツ（Category＝フォルダ）単位で **ブレンドモード**
 （Normal / Multiply / Additive / Screen）と **クリッピングマスク**（他パーツの現在表示中スプライトの
 アルファ値で切り抜き、最大3ソースのOR合成・反転対応）を追加します。
 
@@ -9,9 +9,11 @@ Utageノベルゲームエンジン用のAvatar機能拡張です。パーツ（
 - 新規FileType `AvatarEx` を追加。既定では `FileType=Avatar` も AvatarEx として扱うため、既存の
   Characterシートを書き換えずに `FileName` を `AvatarExData` に差し替えるだけで使える。通常の
   `AvatarData` を指定した行は従来どおり表示される
-- パーツ単位のブレンドモード: `Normal`（既定）/ `Multiply` / `Additive` / `Screen`
-- パーツ単位のクリッピングマスク: 他のパーツ（タグ）の現在表示中スプライトのアルファを流用（専用マスク
+- フォルダ単位のブレンドモード: `Normal`（既定）/ `Multiply` / `Additive` / `Screen`
+- フォルダ単位のクリッピングマスク: 他のフォルダの現在表示中スプライトのアルファを流用（専用マスク
   画像は不要）。最大3ソースまで指定でき、OR（最大値）合成・反転（`InvertMask`）に対応
+- 同じタグを複数のフォルダに割り当てた構成（前髪と後ろ髪を `hair` タグで描画順だけ分ける等）でも、
+  フォルダごとに別の設定を持てる
 - マスクソースが表示パターンを切り替えれば、マスク対象の切り抜き形状も自動で追従する
 - `EnableRenderTexture`（RenderTextureへの焼き込み）と併用可能。パーツ合成はRenderTextureに焼く前
   （Canvas内）で完結する
@@ -50,11 +52,16 @@ Utageノベルゲームエンジン用のAvatar機能拡張です。パーツ（
    `AvatarData` アセットと同じ置き場でよい）
 3. インスペクタの `Data List` にタグ名とフォルダ（手順1で用意したもの）を登録し、`Apply` を押す
    （通常の `AvatarData` と同じ操作）
-4. Apply後、インスペクタ下部に **AvatarEx 拡張設定** セクションが自動生成される（タグ一覧との同期は
-   インスペクタ描画のたびに自動で行われる）。各タグについて `Blend Mode` / `Clip Mask Sources`
-   （最大3件、ドロップダウンで選択）/ `Invert Mask` を設定する
-   - `Clip Mask Sources` のドロップダウンには、マスクソースになれる条件を満たすタグのみが列挙される
-     （通常タグのみ・多段不可。「制限事項」参照）
+4. Apply後、インスペクタ下部に **AvatarEx 拡張設定** セクションが自動生成される（`Data List` の
+   フォルダ一覧との同期はインスペクタ描画のたびに自動で行われる）。各フォルダについて `Blend Mode` /
+   `Clip Mask Sources`（最大3件、ドロップダウンで選択）/ `Invert Mask` を設定する
+   - 設定はフォルダ名で紐づく。フォルダ名を変えると設定は既定値に戻り、同名のフォルダが複数あると
+     先頭のフォルダにだけ適用される（インスペクタに警告が出る）
+   - `Clip Mask Sources` のドロップダウンには、マスクソースになれる条件を満たすフォルダのみが列挙
+     される（`OptionTag` 以外のタグのフォルダのみ・多段不可。「制限事項」参照）
+   - 0.1.x のタグ単位の設定は、アセットの読み込み時にそのタグの全フォルダへ自動で移行される。
+     マスクソースのタグは、そのタグに属する先頭のフォルダに置き換わる。インスペクタを開くと
+     移行結果がアセットに保存される
 
 ### 3. AdvEngineへの組み込み
 
@@ -80,7 +87,7 @@ CharacterName,NameText,Pattern,FileName,FileType,body,eye,brow,hair,cheek
 - `FileName` にはAvatarExDataアセット名を拡張子付きで指定する（`.asset`。拡張子を省略すると
   デフォルト拡張子 `.png` が付与されてしまうため必須）
 - タグ列（`body` / `eye` 等）は通常のAvatar機能と同じく、Characterシートの列名としてタグ名をそのまま
-  使う。ブレンドモード・マスクの設定はシナリオ側では行わず、AvatarExDataアセット側で固定する
+  使う。ブレンドモード・マスクの設定はシナリオ側では行わず、AvatarExDataアセット側でフォルダ単位に固定する
 - `RenderTexture` / `RenderRect` 列を指定すればRenderTexture併用も可能（既存のAvatarと同じ）
 
 ### 5. 動作確認
@@ -104,22 +111,23 @@ CharacterName,NameText,Pattern,FileName,FileType,body,eye,brow,hair,cheek
   基底の初期化（`AvatarImage` 等の生成）の後に `AvatarExPostProcessor` を追加するだけで、Utage本体の
   `AvatarImage` には一切手を加えない
 - `AvatarExPostProcessor` は `AvatarImage.OnPostRefresh`（パーツ再生成のたびに発火する公開イベント）
-  を購読し、生成済みの各パーツ `Image` にタグ別設定（ブレンドモード・マスク）に応じたマテリアルを
+  を購読し、生成済みの各パーツ `Image` にフォルダ別設定（ブレンドモード・マスク）に応じたマテリアルを
   後から差し込む。**目パチ・口パク中はこの再生成が約10Hzで発生する**ため、以下の対策を行っている
-  - タグ逆引き（`Sprite → Tag`）は `AvatarExDataCache` が `AvatarExData` ごとに1回だけ構築した
-    辞書を引くのみで、毎回の線形走査はしない
+  - フォルダ逆引き（`Sprite → Category`）は `AvatarExDataCache` が `AvatarExData` ごとに1回だけ
+    構築した辞書を引くのみで、毎回の線形走査はしない
   - `Normal` かつマスクなしのパーツは `Image.material` に一切触れず、Utageの既定マテリアル
     （`null` またはRenderTexture用の `Utage/RenderTexture`）をそのまま保持する
   - マスクを使わないパーツは `AvatarExBlendMode` × 描画先（通常Canvas / RenderTexture空間内）ごとの
-    共有マテリアルを使い回す。マスクを使うパーツのみ `(タグ, スロット番号)` 単位で専用マテリアルを
+    共有マテリアルを使い回す。マスクを使うパーツのみ `(フォルダ, スロット番号)` 単位で専用マテリアルを
     キャッシュし、前回と状態が変わっていなければ `SetTexture` 等を一切呼ばずスキップする
 - シェーダー `UtageExtension/AvatarEx/BlendableUI` は1本のみで、`_ColorOp`（ブレンドモードに応じた
   rgb前処理）と `_SrcBlendRGB`/`_DstBlendRGB`/`_SrcBlendA`/`_DstBlendA`（RGB/Alpha別のBlendステート）
   をC#側から `Material.SetFloat` で切り替える。Alpha側のブレンド式は、RenderTexture空間内では
   Utage本体の `Utage/RenderTexture` シェーダーと同一の式に合わせている（アルファチャンネルの
   反転エンコード規約に追従するため）
-- クリッピングマスクは専用画像を使わず、マスクソースタグの「現在表示中スプライト」のアルファを
-  そのままシェーダーでサンプリングする。パーツごとにアトラス内位置・実サイズが異なりうるため、
+- クリッピングマスクは専用画像を使わず、マスクソースフォルダの「現在表示中スプライト」のアルファを
+  そのままシェーダーでサンプリングする。表示中スプライトは、フォルダの所属タグに指定された
+  パターン名でそのフォルダから引く。パーツごとにアトラス内位置・実サイズが異なりうるため、
   `AvatarExUvTransform` が両者の実サイズ比から中心そろえのアフィン変換を計算してUVをリマップする。
   トリムやアトラス詰めで `Image` の描画範囲が矩形より小さいスプライトも、`Image` と同じ
   `Sprites.DataUtility.GetPadding` / `GetOuterUV` で描画範囲を求めて変換に含める
@@ -136,15 +144,15 @@ All Importを行ったか確認してください（セットアップ手順3）
 パーツ画像が `CustomImportSpriteFolders`（`Texture/Character` 等）配下に置かれています。
 セットアップ手順1を参照し、別の場所に配置してください。
 
-### `[UtageAvatarEx] タグ "..." のマスク設定が無効です`
+### `[UtageAvatarEx] フォルダ "..." のマスク設定が無効です`
 
-`ClipMaskSourceTags` に指定したタグが以下のいずれかに該当しています。ログのメッセージに従って
+`Clip Mask Sources` に指定したフォルダが以下のいずれかに該当しています。ログのメッセージに従って
 設定を修正してください。マスクは自動的に無効化（マスクなし表示）されるため、シナリオの進行は
 止まりません。
 
-- 指定したタグが存在しない
-- 指定したタグが `OptionTag`（アクセサリ等）である
-- 指定したタグ自身がさらに `ClipMaskSourceTags` を持っている（多段参照）
+- 指定したフォルダが存在しない（フォルダ名を変えた場合など）
+- 指定したフォルダのタグが `OptionTag`（アクセサリ等）である
+- 指定したフォルダ自身がさらに `Clip Mask Sources` を持っている（多段参照）
 
 ### `AvatarExData` のインスペクタで「Apply」「ReimportResources」ボタンが反応しない
 
@@ -171,10 +179,11 @@ private メンバは見つからずボタンが無言で無反応になる（`As
 
 ## 制限事項
 
-- ブレンドモード・マスクはCategory（タグ）単位の設定で、シナリオ側から実行時に動的変更することは
+- ブレンドモード・マスクはCategory（フォルダ）単位の設定で、シナリオ側から実行時に動的変更することは
   できません。変更したい場合は `AvatarExData` 側の設定を変更する必要があります
-- マスク**ソース**に指定できるのは通常タグのみです（`OptionTag` はマスクソースにできません。マスク
-  **対象**側は `OptionTag` を許容します）
+- 設定はフォルダ名で紐づくため、1つの `AvatarExData` 内で同名のフォルダを使い分けることはできません
+- マスク**ソース**に指定できるのは `OptionTag` 以外のタグのフォルダのみです（マスク**対象**側は
+  `OptionTag` のフォルダも許容します）
 - マスク参照は1段までです。マスクソース自身をマスク対象にする多段構成はできません
 - マスクソースは最大3件までです。複数指定時はOR（max）合成になります
 - エディタのインスペクタプレビューはブレンド・マスクを反映しません（素の重ね合わせのみ）。

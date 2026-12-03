@@ -58,7 +58,7 @@
 
 - `AvatarExCustomCommandManager`が`OnBootInit()`で`AdvGraphicInfo.CallbackCreateCustom`に登録し、`FileType=AvatarEx`を`AdvGraphicObjectAvatarEx`に解決する。PlayMode開始のたびにコールバックがリセットされるので、毎回`-=`してから`+=`で登録し直す
 - 宴の`AvatarImage`は改変しない。`AvatarExPostProcessor`が`AvatarImage.OnPostRefresh`を購読し、再生成された各パーツの`Image`にマテリアルを後から差し込む
-- 目パチ・口パク中は`OnPostRefresh`が約10Hzで発火する。`AvatarExPostProcessor`の処理は、タグの逆引き辞書の再利用と、状態が変わらないマテリアル更新のスキップを前提に組んでいるので、毎回の走査や割り当てを足さない
+- 目パチ・口パク中は`OnPostRefresh`が約10Hzで発火する。`AvatarExPostProcessor`の処理は、フォルダの逆引き辞書の再利用と、状態が変わらないマテリアル更新のスキップを前提に組んでいるので、毎回の走査や割り当てを足さない
 - シェーダー`UtageExtension/AvatarEx/BlendableUI`は`Shader.Find`で解決するため、`Runtime/Resources/AvatarEx-Shader/`から移動しない
 - `AvatarExData`のインスペクタボタンは、宴の`AvatarData`のprivateメソッドをリフレクションで呼び出して動かしている。宴を更新したら、`AvatarExData.cs`の`InvokeBaseEditorMethod`の呼び出し先が残っているか確認する
 

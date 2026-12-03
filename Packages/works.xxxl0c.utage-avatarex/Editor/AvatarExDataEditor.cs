@@ -46,79 +46,95 @@ namespace XXXL0C.UtagePlugins.AvatarEx.Editor
             }
             lastCategorySignature = signature;
 
-            SyncPartExtraSettings(data);
-            DrawPartExtraSettingsUI(data);
+            if (data.ConsumeLegacyMigrated())
+            {
+                // 読み込み時に移行したタグ単位の旧設定を、アセットに保存させる
+                EditorUtility.SetDirty(data);
+            }
+
+            SyncFolderExtraSettings(data);
+            DrawFolderExtraSettingsUI(data);
             DrawConsistencyWarnings(data);
         }
 
-        // categories の内容を比較用の文字列に変換する（タグ・並び順・スプライト構成の変化を検知するため）
+        // categories の内容を比較用の文字列に変換する（フォルダ・タグ・並び順・スプライト構成の変化を検知するため）
         static string BuildCategorySignature(AvatarExData data)
         {
             var parts = new List<string>();
             foreach (AvatarData.Category category in data.categories)
             {
                 var spriteIds = category.Sprites.Select(s => s == null ? EntityId.None : s.GetEntityId());
-                parts.Add($"{category.Tag}:{category.SortOrder}:[{string.Join(",", spriteIds)}]");
+                parts.Add($"{category.Name}:{category.Tag}:{category.SortOrder}:[{string.Join(",", spriteIds)}]");
             }
             return string.Join(";", parts);
         }
 
-        // categories の現在のタグ一覧と PartExtraSettings を突き合わせ、差分がある場合のみ書き戻す
-        void SyncPartExtraSettings(AvatarExData data)
+        // categories の現在のフォルダ一覧と FolderExtraSettings を突き合わせ、差分がある場合のみ書き戻す
+        void SyncFolderExtraSettings(AvatarExData data)
         {
-            var currentTags = new HashSet<string>();
+            List<string> currentFolders = new List<string>();
             foreach (AvatarData.Category category in data.categories)
             {
-                currentTags.Add(category.Tag);
+                if (!currentFolders.Contains(category.Name))
+                {
+                    currentFolders.Add(category.Name);
+                }
             }
 
-            var existingTags = new HashSet<string>();
-            var toRemove = new List<AvatarExData.PartExtraSetting>();
-            foreach (AvatarExData.PartExtraSetting setting in data.PartExtraSettings)
+            HashSet<string> existingFolders = new HashSet<string>();
+            List<AvatarExData.FolderExtraSetting> toRemove = new List<AvatarExData.FolderExtraSetting>();
+            foreach (AvatarExData.FolderExtraSetting setting in data.FolderExtraSettings)
             {
-                existingTags.Add(setting.Tag);
-                if (!currentTags.Contains(setting.Tag))
+                existingFolders.Add(setting.Folder);
+                if (!currentFolders.Contains(setting.Folder))
                 {
                     toRemove.Add(setting);
                 }
             }
 
-            var toAdd = new List<string>();
-            foreach (string tag in currentTags)
-            {
-                if (!existingTags.Contains(tag))
-                {
-                    toAdd.Add(tag);
-                }
-            }
-
+            List<string> toAdd = currentFolders.Where(x => !existingFolders.Contains(x)).ToList();
             if (toRemove.Count == 0 && toAdd.Count == 0)
             {
                 return;
             }
 
-            Undo.RecordObject(data, "Sync AvatarEx Part Settings");
-            foreach (AvatarExData.PartExtraSetting setting in toRemove)
+            Undo.RecordObject(data, "Sync AvatarEx Folder Settings");
+            foreach (AvatarExData.FolderExtraSetting setting in toRemove)
             {
-                data.PartExtraSettings.Remove(setting);
+                data.FolderExtraSettings.Remove(setting);
             }
-            foreach (string tag in toAdd)
+            foreach (string folder in toAdd)
             {
-                data.PartExtraSettings.Add(new AvatarExData.PartExtraSetting(tag));
+                data.FolderExtraSettings.Add(new AvatarExData.FolderExtraSetting(folder));
             }
             EditorUtility.SetDirty(data);
         }
 
-        void DrawPartExtraSettingsUI(AvatarExData data)
+        void DrawFolderExtraSettingsUI(AvatarExData data)
         {
             EditorGUILayout.Space(8);
-            EditorGUILayout.LabelField("AvatarEx 拡張設定（ブレンドモード・クリッピングマスク）", EditorStyles.boldLabel);
+            EditorGUILayout.LabelField("AvatarEx 拡張設定（フォルダ単位のブレンドモード・クリッピングマスク）", EditorStyles.boldLabel);
 
-            foreach (AvatarExData.PartExtraSetting setting in data.PartExtraSettings)
+            List<string> duplicatedFolders = data.categories
+                .GroupBy(x => x.Name)
+                .Where(g => g.Count() > 1)
+                .Select(g => g.Key)
+                .ToList();
+            if (duplicatedFolders.Count > 0)
+            {
+                EditorGUILayout.HelpBox(
+                    $"同じ名前のフォルダが複数あります（{string.Join(", ", duplicatedFolders)}）。"
+                    + "拡張設定はフォルダ名で紐づくため、先頭のフォルダにだけ適用されます。フォルダ名を変えてください。",
+                    MessageType.Warning);
+            }
+
+            foreach (AvatarExData.FolderExtraSetting setting in data.FolderExtraSettings)
             {
                 using (new EditorGUILayout.VerticalScope(GUI.skin.box))
                 {
-                    EditorGUILayout.LabelField(setting.Tag, EditorStyles.boldLabel);
+                    AvatarData.Category category = data.categories.Find(x => x.Name == setting.Folder);
+                    string label = category != null ? $"{setting.Folder}（タグ: {category.Tag}）" : setting.Folder;
+                    EditorGUILayout.LabelField(label, EditorStyles.boldLabel);
 
                     EditorGUI.BeginChangeCheck();
                     AvatarExBlendMode newBlendMode = (AvatarExBlendMode)EditorGUILayout.EnumPopup("Blend Mode", setting.BlendMode);
@@ -129,7 +145,7 @@ namespace XXXL0C.UtagePlugins.AvatarEx.Editor
                         EditorUtility.SetDirty(data);
                     }
 
-                    DrawClipMaskSourceTags(data, setting);
+                    DrawClipMaskSourceFolders(data, setting);
 
                     EditorGUI.BeginChangeCheck();
                     bool invert = EditorGUILayout.Toggle("Invert Mask", setting.InvertMask);
@@ -140,29 +156,30 @@ namespace XXXL0C.UtagePlugins.AvatarEx.Editor
                         EditorUtility.SetDirty(data);
                     }
 
-                    if (setting.ClipMaskSourceTags.Count > 0
-                        && !AvatarExValidation.ValidateSetting(data, setting, out AvatarExValidation.Result errorResult, out string errorTag))
+                    if (setting.ClipMaskSourceFolders.Count > 0
+                        && !AvatarExValidation.ValidateSetting(data, setting, out AvatarExValidation.Result errorResult, out string errorFolder))
                     {
-                        EditorGUILayout.HelpBox(AvatarExValidation.ToMessage(errorResult, errorTag), MessageType.Warning);
+                        EditorGUILayout.HelpBox(AvatarExValidation.ToMessage(errorResult, errorFolder), MessageType.Warning);
                     }
                 }
             }
         }
 
-        void DrawClipMaskSourceTags(AvatarExData data, AvatarExData.PartExtraSetting setting)
+        void DrawClipMaskSourceFolders(AvatarExData data, AvatarExData.FolderExtraSetting setting)
         {
             EditorGUILayout.LabelField($"Clip Mask Sources（最大{AvatarExData.MaxClipMaskSources}件・OR合成）");
 
-            List<string> selectable = AvatarExValidation.EnumerateSelectableSourceTags(data).ToList();
+            List<string> selectable = AvatarExValidation.EnumerateSelectableSourceFolders(data).ToList();
+            List<string> sources = setting.ClipMaskSourceFolders;
 
-            for (int i = 0; i < setting.ClipMaskSourceTags.Count; i++)
+            for (int i = 0; i < sources.Count; i++)
             {
                 using (new EditorGUILayout.HorizontalScope())
                 {
                     var options = new List<string> { "(なし)" };
                     options.AddRange(selectable);
 
-                    string current = setting.ClipMaskSourceTags[i];
+                    string current = sources[i];
                     int currentIndex = options.IndexOf(current);
                     if (currentIndex < 0)
                     {
@@ -175,7 +192,7 @@ namespace XXXL0C.UtagePlugins.AvatarEx.Editor
                     if (GUILayout.Button("-", GUILayout.Width(24)))
                     {
                         Undo.RecordObject(data, "Remove AvatarEx Clip Mask Source");
-                        setting.ClipMaskSourceTags.RemoveAt(i);
+                        sources.RemoveAt(i);
                         EditorUtility.SetDirty(data);
                         GUIUtility.ExitGUI();
                     }
@@ -184,11 +201,11 @@ namespace XXXL0C.UtagePlugins.AvatarEx.Editor
                         Undo.RecordObject(data, "Change AvatarEx Clip Mask Source");
                         if (newIndex == 0)
                         {
-                            setting.ClipMaskSourceTags.RemoveAt(i);
+                            sources.RemoveAt(i);
                         }
                         else
                         {
-                            setting.ClipMaskSourceTags[i] = options[newIndex];
+                            sources[i] = options[newIndex];
                         }
                         EditorUtility.SetDirty(data);
                         GUIUtility.ExitGUI();
@@ -196,15 +213,15 @@ namespace XXXL0C.UtagePlugins.AvatarEx.Editor
                 }
             }
 
-            using (new EditorGUI.DisabledScope(setting.ClipMaskSourceTags.Count >= AvatarExData.MaxClipMaskSources))
+            using (new EditorGUI.DisabledScope(sources.Count >= AvatarExData.MaxClipMaskSources))
             {
                 if (GUILayout.Button("+ マスクソースを追加"))
                 {
-                    string firstAvailable = selectable.FirstOrDefault(t => !setting.ClipMaskSourceTags.Contains(t));
+                    string firstAvailable = selectable.FirstOrDefault(x => x != setting.Folder && !sources.Contains(x));
                     if (firstAvailable != null)
                     {
                         Undo.RecordObject(data, "Add AvatarEx Clip Mask Source");
-                        setting.ClipMaskSourceTags.Add(firstAvailable);
+                        sources.Add(firstAvailable);
                         EditorUtility.SetDirty(data);
                     }
                     GUIUtility.ExitGUI();

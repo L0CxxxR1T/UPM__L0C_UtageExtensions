@@ -31,8 +31,8 @@ namespace XXXL0C.UtagePlugins.AvatarEx
         Transform childRoot;
 
         readonly List<Image> childImages = new List<Image>();
-        readonly Dictionary<string, int> tagSlotCounter = new Dictionary<string, int>();
-        readonly Dictionary<(string tag, int slot), MaskedMaterialEntry> maskedMaterials = new Dictionary<(string, int), MaskedMaterialEntry>();
+        readonly Dictionary<string, int> folderSlotCounter = new Dictionary<string, int>();
+        readonly Dictionary<(string folder, int slot), MaskedMaterialEntry> maskedMaterials = new Dictionary<(string, int), MaskedMaterialEntry>();
         readonly Sprite[] maskSpriteBuffer = new Sprite[AvatarExData.MaxClipMaskSources];
         readonly SpriteUvLayout[] maskLayoutBuffer = new SpriteUvLayout[AvatarExData.MaxClipMaskSources];
 
@@ -92,7 +92,7 @@ namespace XXXL0C.UtagePlugins.AvatarEx
             childImages.Clear();
             childRoot.GetComponentsInChildren(false, childImages);
 
-            tagSlotCounter.Clear();
+            folderSlotCounter.Clear();
             foreach (Image image in childImages)
             {
                 ApplyPart(avatarExData, cache, image);
@@ -101,20 +101,21 @@ namespace XXXL0C.UtagePlugins.AvatarEx
 
         void ApplyPart(AvatarExData avatarExData, AvatarExDataCache cache, Image image)
         {
-            string tag = cache.FindTag(image.sprite);
-            if (tag == null)
+            AvatarData.Category category = cache.FindCategory(image.sprite);
+            if (category == null)
             {
-                // タグ不明パーツ（AvatarExData に紐づかないスプライト）は Utage 既定のまま
+                // 所属フォルダ不明のパーツ（AvatarExData に紐づかないスプライト）は Utage 既定のまま
                 return;
             }
 
-            AvatarExData.PartExtraSetting setting = avatarExData.FindSetting(tag);
+            string folder = category.Name;
+            AvatarExData.FolderExtraSetting setting = avatarExData.FindSetting(folder);
             if (setting == null)
             {
                 return;
             }
 
-            bool requestedMask = setting.ClipMaskSourceTags.Count > 0;
+            bool requestedMask = setting.ClipMaskSourceFolders.Count > 0;
             AvatarExBlendMode blendMode = setting.BlendMode;
 
             if (blendMode == AvatarExBlendMode.Normal && !requestedMask)
@@ -124,10 +125,10 @@ namespace XXXL0C.UtagePlugins.AvatarEx
                 return;
             }
 
-            // 同一タグで複数 Image が同時に存在するケース（マスク対象に OptionTag を許容しているため）に
-            // 備え、タグ内での出現順をスロット番号にしてマテリアルを個別管理する
-            int slotIndex = tagSlotCounter.TryGetValue(tag, out int count) ? count : 0;
-            tagSlotCounter[tag] = slotIndex + 1;
+            // 同一フォルダで複数 Image が同時に存在するケース（マスク対象に OptionTag を許容しているため）に
+            // 備え、フォルダ内での出現順をスロット番号にしてマテリアルを個別管理する
+            int slotIndex = folderSlotCounter.TryGetValue(folder, out int count) ? count : 0;
+            folderSlotCounter[folder] = slotIndex + 1;
 
             if (!requestedMask)
             {
@@ -140,12 +141,12 @@ namespace XXXL0C.UtagePlugins.AvatarEx
                 return;
             }
 
-            bool maskValid = AvatarExValidation.ValidateSetting(avatarExData, setting, out AvatarExValidation.Result errorResult, out string errorTag);
+            bool maskValid = AvatarExValidation.ValidateSetting(avatarExData, setting, out AvatarExValidation.Result errorResult, out string errorFolder);
             if (!maskValid)
             {
                 cache.ErrorOnce(
-                    $"mask-invalid:{tag}",
-                    $"タグ \"{tag}\" のマスク設定が無効です: {AvatarExValidation.ToMessage(errorResult, errorTag)} マスクなしで表示します。",
+                    $"mask-invalid:{folder}",
+                    $"フォルダ \"{folder}\" のマスク設定が無効です: {AvatarExValidation.ToMessage(errorResult, errorFolder)} マスクなしで表示します。",
                     avatarExData);
 
                 image.enabled = true;
@@ -172,9 +173,9 @@ namespace XXXL0C.UtagePlugins.AvatarEx
             // マスクソースの現在表示中スプライトを集める
             // None や描画領域の無いソースは除外する（alpha=0扱いと等価）
             int validCount = 0;
-            for (int i = 0; i < setting.ClipMaskSourceTags.Count && validCount < AvatarExData.MaxClipMaskSources; i++)
+            for (int i = 0; i < setting.ClipMaskSourceFolders.Count && validCount < AvatarExData.MaxClipMaskSources; i++)
             {
-                if (TryGetCurrentSprite(setting.ClipMaskSourceTags[i], out Sprite sourceSprite)
+                if (TryGetCurrentSprite(cache, setting.ClipMaskSourceFolders[i], out Sprite sourceSprite)
                     && AvatarExUvTransform.TryGetLayout(sourceSprite, out SpriteUvLayout sourceLayout))
                 {
                     maskSpriteBuffer[validCount] = sourceSprite;
@@ -203,16 +204,16 @@ namespace XXXL0C.UtagePlugins.AvatarEx
             }
 
             image.enabled = true;
-            Material material = GetOrCreateMaskedMaterial(tag, slotIndex, blendMode, image.sprite, targetLayout, validCount, setting.InvertMask);
+            Material material = GetOrCreateMaskedMaterial(folder, slotIndex, blendMode, image.sprite, targetLayout, validCount, setting.InvertMask);
             if (material != null)
             {
                 image.material = material;
             }
         }
 
-        Material GetOrCreateMaskedMaterial(string tag, int slotIndex, AvatarExBlendMode blendMode, Sprite targetSprite, in SpriteUvLayout targetLayout, int maskCount, bool invert)
+        Material GetOrCreateMaskedMaterial(string folder, int slotIndex, AvatarExBlendMode blendMode, Sprite targetSprite, in SpriteUvLayout targetLayout, int maskCount, bool invert)
         {
-            (string tag, int slotIndex) key = (tag, slotIndex);
+            (string folder, int slotIndex) key = (folder, slotIndex);
             if (!maskedMaterials.TryGetValue(key, out MaskedMaterialEntry entry))
             {
                 entry = new MaskedMaterialEntry { Material = AvatarExMaterialCache.CreateMasked(blendMode, isRenderTextureSpace) };
@@ -276,37 +277,28 @@ namespace XXXL0C.UtagePlugins.AvatarEx
         }
 
         /// <summary>
-        /// 指定タグ（通常タグのみ、OptionTag不可。呼び出し前に検証済みであること）の
-        /// 現在表示中スプライトを取得する。同一タグが複数Categoryに紐づく場合は先頭1件のみ対象とする。
-        /// タグ自体が見つからなければfalse、見つかったが現在Noneパターンでspriteがない場合は
+        /// 指定フォルダ（OptionTag 以外。呼び出し前に検証済みであること）の現在表示中スプライトを取得する。
+        /// フォルダ自体が見つからなければfalse、見つかったが現在Noneパターンでspriteがない場合は
         /// trueかつsprite=nullを返す
         /// </summary>
-        bool TryGetCurrentSprite(string tag, out Sprite sprite)
+        bool TryGetCurrentSprite(AvatarExDataCache cache, string folder, out Sprite sprite)
         {
             sprite = null;
-            AvatarData data = avatar.AvatarData;
-            AvatarPattern pattern = avatar.AvatarPattern;
-            if (data == null)
+            AvatarData.Category category = cache.FindCategoryByFolder(folder);
+            if (category == null)
             {
                 return false;
             }
 
-            foreach (AvatarData.Category category in data.categories)
+            // パターンはタグ単位で指定されるため、フォルダの所属タグでパターン名を引く
+            foreach (AvatarPattern.PartternData partternData in avatar.AvatarPattern.DataList)
             {
-                if (category.Tag != tag)
+                if (partternData.Tag != category.Tag)
                 {
                     continue;
                 }
-                foreach (AvatarPattern.PartternData partternData in pattern.DataList)
-                {
-                    if (partternData.Tag != tag)
-                    {
-                        continue;
-                    }
-                    sprite = category.GetSprite(partternData.PatternName);
-                    return true;
-                }
-                return false;
+                sprite = category.GetSprite(partternData.PatternName);
+                return true;
             }
             return false;
         }

@@ -1,6 +1,6 @@
 # AvatarEx 設計仕様書
 
-Utage の Avatar 機能（`FileType=Avatar` / `AvatarData`）を拡張し、パーツ（Category＝タグ）単位の
+Utage の Avatar 機能（`FileType=Avatar` / `AvatarData`）を拡張し、パーツ（Category＝フォルダ）単位の
 **ブレンドモード** と **クリッピングマスク** を追加する。本ドキュメントは実装前の設計仕様書であり、
 実装後の使い方・トラブルシューティングは別途 README として作成する。
 
@@ -8,9 +8,11 @@ Utage の Avatar 機能（`FileType=Avatar` / `AvatarData`）を拡張し、パ�
 
 - ブレンドモード: パーツ画像の合成方法を `Normal`（既定）/ `Multiply`（乗算）/ `Additive`（加算）/
   `Screen`（スクリーン）から選べるようにする。将来的に種類を追加する前提で設計する。
-- クリッピングマスク: あるパーツ（タグ）の表示範囲を、別のパーツ（タグ、**最大3つまで複数指定可**）の
+- クリッピングマスク: あるパーツ（フォルダ）の表示範囲を、別のパーツ（フォルダ、**最大3つまで複数指定可**）の
   現在表示中スプライトのアルファ値で切り抜く。反転（マスク外を表示）にも対応する。
-- 適用単位は **Category（タグ）単位**。アバター全体に一括で効果をかけたい場合は本拡張の対象外とし、
+- 適用単位は **Category（フォルダ）単位**。Utage はタグとフォルダを1対多で対応させられる
+  （前髪と後ろ髪を同じ `hair` タグで描画順だけ分ける等）ため、タグ単位では同じタグの別フォルダに
+  別の設定を持たせられない。アバター全体に一括で効果をかけたい場合は本拡張の対象外とし、
   Utage 既存の RenderTexture 経由の仕組み（`EnableRenderTexture` / `AdvEffectColor` 等）を使う。
 - Utage 本体（`Assets/Utage` 以下）は一切改変しない。
 - `AvatarExCustomCommandManager` の `Override Avatar File Type`（既定オン）が有効なら、
@@ -42,15 +44,15 @@ GameObject
 - `AvatarExPostProcessor` は `OnPostRefresh` 発火後、`AvatarImage` の子（`RootChildren` 配下）に
   生成された各パーツの `Image` を走査し、対応する `PartExtraSetting`（後述）に基づきマテリアルを
   適用する。
-- **タグの逆引きは `Image.sprite` の参照同一性で行う**（`Image.sprite.name` などの文字列一致では
-  ない）。`AvatarData.categories` の各 `Category.Sprites`（public）を `Contains()` で走査し、
-  一致した `Category.Tag` を採用する。名前ベースの逆引きは、別カテゴリに同名スプライトが存在した
-  場合に誤判定するため使わない。この対応表は `AvatarExData` ごとに一度だけ構築してキャッシュし
-  （`OnPostRefresh` は口パク中に約10Hzで発火するため、毎回の線形走査は避ける）、`Sprite → Tag` の
-  `Dictionary` として保持する。
-- 同一タグが複数の `Category`（フォルダ）に紐づく構成（通常は起きないが Utage の仕組み上禁止されて
-  いない）の場合、`categories` の並び順で最初に見つかった `Category` を採用し、2件以上該当したら
-  初回のみ警告ログを出す。
+- **フォルダの逆引きは `Image.sprite` の参照同一性で行う**（`Image.sprite.name` などの文字列一致では
+  ない）。`AvatarData.categories` の各 `Category.Sprites`（public）を走査し、一致した `Category` を
+  採用する。名前ベースの逆引きは、別カテゴリに同名スプライトが存在した場合に誤判定するため使わない。
+  この対応表は `AvatarExData` ごとに一度だけ構築してキャッシュし（`OnPostRefresh` は口パク中に
+  約10Hzで発火するため、毎回の線形走査は避ける）、`Sprite → Category` の `Dictionary` として保持する。
+- 設定は `Category.Name`（元フォルダ名）で紐づける。`Category` にはフォルダのアセット参照が残らず、
+  実行時に使える識別子はフォルダ名だけのため。`SortOrder` は `Data List` の並べ替えで変わるので
+  キーにしない。同名フォルダが複数ある構成では `categories` の並び順で最初の `Category` を採用し、
+  初回のみ警告ログを出す（エディタでも `HelpBox` で警告する）。
 
 ## 3. データ構造: `AvatarExData`
 
@@ -61,15 +63,15 @@ GameObject
 public class AvatarExData : AvatarData
 {
     [Serializable]
-    public class PartExtraSetting
+    public class FolderExtraSetting
     {
-        public string Tag;                          // AvatarData.categories の Tag と対応
+        public string Folder;                        // AvatarData.Category.Name（元フォルダ名）と対応
         public AvatarExBlendMode BlendMode;          // 既定 Normal
-        public List<string> ClipMaskSourceTags;      // 空リスト = マスクなし。最大3件
+        public List<string> ClipMaskSourceFolders;   // 空リスト = マスクなし。最大3件
         public bool InvertMask;                      // 既定 false。合成後の結果に対して一括反転
     }
 
-    public List<PartExtraSetting> PartExtraSettings;
+    public List<FolderExtraSetting> FolderExtraSettings;
 }
 
 public enum AvatarExBlendMode
@@ -81,35 +83,48 @@ public enum AvatarExBlendMode
 }
 ```
 
-- `PartExtraSettings` は `AvatarData.categories`（フォルダ＝タグ単位）に対して **タグ名文字列で紐づく**
+- `FolderExtraSettings` は `AvatarData.categories`（フォルダ単位）に対して **フォルダ名文字列で紐づく**
   並行リスト。`AvatarData.Category` クラス自体は拡張しない（`UpdateFunction` 等の再構築ロジックが
   private でオーバーライドできないため）。
-- タグ一覧との整合性は実行時には検証しない。**エディタでのみ** 同期・検証する（4章）。
+- フォルダ一覧との整合性は実行時には検証しない。**エディタでのみ** 同期・検証する（4章）。
 
-### 3.1 ClipMaskSourceTags の制約
+### 3.1 ClipMaskSourceFolders の制約
 
 - **最大3件まで**指定可能（シェーダー側のマスクスロット数に合わせる。5.1節）。
-- 指定できるのは `AvatarData.categories` 内の **通常タグのみ**（`OptionTag` と一致するタグ、
-  すなわちアクセサリ等の同時複数表示カテゴリは指定不可）。
-- 参照は **1段のみ**。マスクソースに指定したタグ自身が `ClipMaskSourceTags` を持つ（＝マスクを
+- 指定できるのは `AvatarData.categories` 内の **`OptionTag` 以外のタグのフォルダのみ**（アクセサリ等の
+  同時複数表示カテゴリは、表示中スプライトが1枚に定まらないため指定不可）。
+- 参照は **1段のみ**。マスクソースに指定したフォルダ自身が `ClipMaskSourceFolders` を持つ（＝マスクを
   使っている）ことは禁止。これにより循環参照は構造的に発生しない。
-- 検証すべき条件は、リスト内の **各タグそれぞれ** に対して次の3つ（すべてエディタ・実行時の
+- 検証すべき条件は、リスト内の **各フォルダそれぞれ** に対して次の3つ（すべてエディタ・実行時の
   両方でチェックする）:
-  1. `categories` に実在するタグか
-  2. 実在するなら `OptionTag` と一致していないか
-  3. 参照先タグの `PartExtraSetting.ClipMaskSourceTags` が**空である**（＝多段になっていない）か
-- 1つでも条件NGのタグがあれば、7章の方針に従い **そのタグだけでなく設定全体をマスクなしに
-  フォールバック** する（部分的に有効なタグだけで合成する、という中途半端な状態にはしない）。
-- **マスク適用対象（クリップされる側）には `OptionTag` を許容する**（制約があるのはマスク
+  1. `categories` に実在するフォルダか
+  2. 実在するなら、そのタグが `OptionTag` と一致していないか
+  3. 参照先フォルダの `FolderExtraSetting.ClipMaskSourceFolders` が**空である**（＝多段になっていない）か
+- 1つでも条件NGのフォルダがあれば、7章の方針に従い **そのフォルダだけでなく設定全体をマスクなしに
+  フォールバック** する（部分的に有効なフォルダだけで合成する、という中途半端な状態にはしない）。
+- **マスク適用対象（クリップされる側）には `OptionTag` のフォルダを許容する**（制約があるのはマスク
   *ソース* 側のみ）。アクセサリ等の同時複数表示パーツにもマスクをかけられる。ただしこの場合、
-  同一タグで複数の `Image` が同時に存在しうるため、マテリアルは `(タグ, スロット番号)` 単位で
+  同一フォルダで複数の `Image` が同時に存在しうるため、マテリアルは `(フォルダ, スロット番号)` 単位で
   個別にキャッシュする（5.2節）。
+
+### 3.3 タグ単位の旧設定からの移行
+
+0.1.x はタグ単位の `PartExtraSettings`（`tag` / `blendMode` / `clipMaskSourceTags` / `invertMask`）を
+保存していた。`AvatarExData` は `ISerializationCallbackReceiver.OnAfterDeserialize` で旧設定を見つけると、
+`FolderExtraSettings` が空の場合に限り次の規則で移行し、旧設定を空にする。
+
+- タグの設定を、そのタグに属する全フォルダへ複製する
+- マスクソースのタグは、旧実装が表示中スプライトを取っていた「そのタグの先頭フォルダ」に置き換える。
+  該当フォルダが無いタグは名前をそのまま残し、検証エラーとして見えるようにする
+
+読み込み時に移行するので、インスペクタを開かずに PlayMode やビルドに進んでも設定は失われない。
+インスペクタは移行を検知するとアセットを dirty にし、移行結果を保存させる。
 
 ### 3.2 複数マスクソースの合成方法
 
-- 各 `ClipMaskSourceTags` のアルファ値は **OR（最大値・max）** で合成する。
+- 各 `ClipMaskSourceFolders` のアルファ値は **OR（最大値・max）** で合成する。
   `finalAlpha = max(source0.a, source1.a, source2.a)`
-- マスクソースタグが現在 `None`（非表示）パターンの場合、そのソースは **alpha=0 として合成に
+- マスクソースフォルダが現在 `None`（非表示）パターンの場合、そのソースは **alpha=0 として合成に
   参加**する（＝実質無視される）。全ソースが `None` の場合は `finalAlpha = 0` となり、結果的に
   マスク対象パーツは完全非表示になる（単一ソース時のルールと矛盾しない）。
 - `InvertMask` は **上記合成の最終結果に対して一括で** `1 - finalAlpha` を適用する
@@ -127,13 +142,13 @@ public enum AvatarExBlendMode
   ドロワー）経由で Apply/Reimport 実行時に `GUIUtility.ExitGUI()`（`ExitGUIException` 送出）を
   使う。このメソッド呼び出しを `try/catch` で囲んで例外を握り潰してはいけない**（Apply/Reimport
   自体が壊れる）。同期処理は例外を伝播させた次の再描画で走る前提にする。
-- `OnInspectorGUI` は毎フレーム呼ばれるため、`categories` の現在のタグ一覧と `PartExtraSettings`
+- `OnInspectorGUI` は毎フレーム呼ばれるため、`categories` の現在のフォルダ一覧と `FolderExtraSettings`
   の突き合わせは**差分がある場合のみ**書き戻す（無条件に書き戻すと `Undo` 履歴と dirty フラグが
   毎フレーム荒れる）。差分検出時は `Undo.RecordObject` を呼んでから
-  - 存在しなくなったタグの設定は自動削除
-  - 新規タグには既定値（`Normal` / マスクなし）の設定を自動追加
+  - 存在しなくなったフォルダの設定は自動削除
+  - 新規フォルダには既定値（`Normal` / マスクなし）の設定を自動追加
   して同期を保ち（手動の同期ボタンは用意しない）、変更があれば `EditorUtility.SetDirty` する。
-- `ClipMaskSourceTags` の入力はテキストではなく、3.1 節の条件を満たすタグのみを列挙した
+- `ClipMaskSourceFolders` の入力はテキストではなく、3.1 節の条件を満たすフォルダのみを列挙した
   複数選択 UI（最大3件、追加/削除ボタン付きのリスト等）にする。条件を満たさない設定が残っている
   場合は `HelpBox` 等でエディタ上に警告を表示する。
 
@@ -237,9 +252,9 @@ Alpha側のブレンド（ブレンドモードに依存せず、描画先で決
   マテリアル（`null` または RenderTexture 有効時の `Utage/RenderTexture`）をそのまま保持する
   （既存挙動を完全に保持し、回帰を避ける）。
 - **マスクを使うパーツ**: マスクソースのテクスチャが表示中パターンに応じて変わるため、
-  `(タグ, スロット番号)` の組ごとに固有のマテリアルインスタンスを1つ生成してキャッシュし、
+  `(フォルダ, スロット番号)` の組ごとに固有のマテリアルインスタンスを1つ生成してキャッシュし、
   切替時は `SetTexture`/`SetFloat`/`SetVector` で使い回す（毎回 `new Material` しない）。
-  スロット番号を含めるのは、マスク対象に `OptionTag`（3.1節）を許容した結果、同一タグで複数の
+  スロット番号を含めるのは、マスク対象に `OptionTag`（3.1節）を許容した結果、同一フォルダで複数の
   `Image` が同時に存在しうるため。
 
 ### 5.3 座標系・サイズ差の扱い
@@ -262,18 +277,18 @@ AvatarExData`）を取得し、`AvatarImage` の子（`childRoot`。private プ�
    自身が RenderTexture 空間内（`AdvGraphicObjectAvatarEx` から渡される `isRenderTextureSpace`
    フラグ、または `GetComponentInParent<AdvRenderTextureSpace>()` での自動判定）かどうかを
    保持しておき、5.1節のAlpha側ブレンド選択に使う。
-1. `Image.sprite` の参照同一性で所属タグを特定する（`AvatarExDataCache` が事前構築した
-   `Sprite → Tag` 辞書を引くのみ。線形走査はしない）。
-2. 対応する `PartExtraSetting` を引く。無ければ `Normal` / マスクなし扱い（`Image.material` に
+1. `Image.sprite` の参照同一性で所属フォルダを特定する（`AvatarExDataCache` が事前構築した
+   `Sprite → Category` 辞書を引くのみ。線形走査はしない）。
+2. 対応する `FolderExtraSetting` を引く。無ければ `Normal` / マスクなし扱い（`Image.material` に
    触れない）。
-3. `ClipMaskSourceTags` が1件以上設定されている場合、リスト内の **各タグ** に対して3.1節の3条件を
-   検証する（検証結果自体もキャッシュ済みのものを使う）。
-   - **1つでも** 検証NGのタグがあれば、リスト全体を無効とみなし、`(AvatarExData, タグ)` 単位で
+3. `ClipMaskSourceFolders` が1件以上設定されている場合、リスト内の **各フォルダ** に対して3.1節の
+   3条件を検証する。
+   - **1つでも** 検証NGのフォルダがあれば、リスト全体を無効とみなし、`(AvatarExData, フォルダ)` 単位で
      初回のみ `Debug.LogError` で `[UtageAvatarEx]` プレフィックス付きログを出し、マスクなし・
      `Normal` 表示にフォールバックする（実行は止めない。ログ洪水を防ぐため2回目以降は抑制する）。
-   - 全件OKの場合、各マスクソースタグの **現在表示中スプライト** を取得する（同一タグが複数
-     Category に紐づく場合は先頭1件のみ、2章参照）。
-     - マスクソースタグが現在 `None`（非表示）パターンの場合、そのソースは合成対象から除外する
+   - 全件OKの場合、各マスクソースフォルダの **現在表示中スプライト** を取得する。パターンはタグ単位で
+     指定されるため、フォルダの所属タグのパターン名でそのフォルダの `Category.GetSprite` を引く。
+     - マスクソースフォルダが現在 `None`（非表示）パターンの場合、そのソースは合成対象から除外する
        （＝alpha=0として扱うのと等価、3.2節）。
      - 有効なソースについて、対象パーツのスプライトとの実サイズ比から `_MaskXform` / `_MaskBounds`
        を算出し、テクスチャを `_MaskTex0`〜`_MaskTex2` に設定して `_MaskCount` を有効件数に合わせる。
@@ -292,21 +307,23 @@ AvatarExData`）を取得し、`AvatarImage` の子（`childRoot`。private プ�
 ## 7. エラーハンドリング方針
 
 - ログプレフィックスは `[UtageAvatarEx]` で統一する（既存 FMOD プラグインの `[UtageFmod]` に倣う）。
-- 不正な設定（存在しないタグ、`OptionTag` 指定、多段参照）はすべて **ログを出しつつ安全側
+- 不正な設定（存在しないフォルダ、`OptionTag` のフォルダ指定、多段参照）はすべて **ログを出しつつ安全側
   （マスクなし・Normal表示）にフォールバックし、シナリオの進行は止めない**。複数マスクソースの
   うち1件でもNGなら、部分適用はせずリスト全体を無効化する。
 - `OnPostRefresh` は口パク中に約10Hzで発火するため、同一の不正設定について毎回ログを出すと
-  ログが埋もれる。**`(AvatarExData, タグ)` 単位で初回のみ**エラー・警告ログを出す抑制機構を持つ。
-- 循環参照は3.1節の制約（1段のみ・マスクソースは非マスクタグ限定）により構造的に発生しないため、
+  ログが埋もれる。**`(AvatarExData, フォルダ)` 単位で初回のみ**エラー・警告ログを出す抑制機構を持つ。
+- 循環参照は3.1節の制約（1段のみ・マスクソースはマスクを使わないフォルダ限定）により構造的に発生しないため、
   専用の循環検出ロジックは不要。
 
 ## 8. 制限事項（現時点で判明している分）
 
-- ブレンドモード・マスクは Category（タグ）単位の設定であり、シナリオ側（Characterシートの列や
+- ブレンドモード・マスクは Category（フォルダ）単位の設定であり、シナリオ側（Characterシートの列や
   カスタムコマンド）から実行時に動的変更することはできない。変更したい場合は `AvatarExData` 側の
   設定を変更する必要がある。
-- マスク**ソース**に指定できるのは通常タグのみ。`OptionTag`（アクセサリ等）はマスクソースにできない
-  （マスク**対象**側は `OptionTag` を許容する）。
+- マスク**ソース**に指定できるのは `OptionTag` 以外のタグのフォルダのみ。`OptionTag`（アクセサリ等）の
+  フォルダはマスクソースにできない（マスク**対象**側は許容する）。
+- 設定はフォルダ名で紐づくため、フォルダ名を変えると設定は既定値に戻る。1つの `AvatarExData` 内で
+  同名のフォルダは区別できない。
 - マスク参照は1段まで。マスクソース自身をマスク対象にする多段構成はできない。
 - マスクソースは **最大3件まで**（シェーダーのマスクスロット数による）。複数指定時は OR（max）合成。
 - エディタのインスペクタプレビュー（ブレンド・マスクを反映したもの）は未対応。見た目確認は

@@ -3,6 +3,7 @@
     "rootNamespace": "XXXL0C.UtagePlugins.AvatarEx.Tests",
     "references": [
         "XXXL0C.UtagePlugins.AvatarEx",
+        "GUID:feccedfe35683a44cbdbb1f990156165",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],
