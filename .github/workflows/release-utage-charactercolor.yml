@@ -1,0 +1,23 @@
+name: Release UtageExt CharacterColor
+
+on:
+  push:
+    branches:
+      - release
+    paths:
+      - Packages/works.xxxl0c.utage-charactercolor/**
+      - .github/workflows/release-utage-charactercolor.yml
+      - .github/workflows/release-package.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    uses: ./.github/workflows/release-package.yml
+    with:
+      package-dir: Packages/works.xxxl0c.utage-charactercolor
+      tag-prefix: utage-charactercolor-
+      prerequisites: |
+        - 宴(Utage) 4.3.1: Asset Store から購入し、あらかじめプロジェクトにインポートしてください
