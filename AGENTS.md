@@ -15,6 +15,7 @@
 - `Packages/works.xxxl0c.utage-fmod/`: 宴のBGM/Ambience/SE/Voice再生をFMOD Studio経由に差し替える
 - `Packages/works.xxxl0c.utage-gsheets/`: Googleスプレッドシートをシナリオソースとして読み込むEditor拡張
 - `Packages/works.xxxl0c.utage-avatarex/`: Avatarのパーツ単位にブレンドモードとクリッピングマスクを追加する
+- `Packages/works.xxxl0c.utage-charactercolor/`: Characterシートのパターンごとに固有カラーを持たせ、話者の色をUIの`Graphic`に反映する
 
 宴はUPMパッケージではないため、`package.json`の`dependencies`に書けない。各パッケージのasmdefは`Assets/Utage/`の`Utage`/`UtageEditor`アセンブリを直接参照しており、導入先には宴を先にインポートしてもらう前提になっている。
 
@@ -62,6 +63,14 @@
 - シェーダー`UtageExtension/AvatarEx/BlendableUI`は`Shader.Find`で解決するため、`Runtime/Resources/AvatarEx-Shader/`から移動しない
 - `AvatarExData`のインスペクタボタンは、宴の`AvatarData`のprivateメソッドをリフレクションで呼び出して動かしている。宴を更新したら、`AvatarExData.cs`の`InvokeBaseEditorMethod`の呼び出し先が残っているか確認する
 
+## アーキテクチャ：CharacterColor
+
+- 色はCharacterシートの独自列（既定`Color`）に書く。空欄のパターンは同じキャラの直前のパターンの色を引き継ぐ。表の構築と引き継ぎは、宴の設定データやエンジンに触れない`CharacterColorTable`に閉じていて、EditModeテストはここを対象にしている
+- `SpeakerColorApplier`が`AdvEngine.OnPageTextChange`を購読し、`AdvPage.CharacterInfo`の話者の色を`Graphic`のRGBに反映する。地の文や色なしのときは既定色に戻す
+- `Message Window`を指定すると、`AdvMessageWindowManager.CurrentWindow`がそのウィンドウのときだけ反映する。名前欄が非表示の間も追えるよう、購読は`Awake`/`OnDestroy`で行う
+- 宴のセーブは各ウィンドウの話者をキャラ名だけで持つ。ロード時は`OnChangeActiveWindows`でキャラ名から色を引き直すので、現在のページ以外のウィンドウはパターンが復元されない
+- パターン省略のセリフでは`CharacterInfo.Pattern`が空になるが、宴は表示中のキャラを描き直さない。このため`CharacterColorSource`は表示中の`AdvGraphicObject.LastResource`からパターンを取る
+
 ## リリース
 
 - `release`ブランチにpushすると、`.github/workflows/release-utage-*.yml`がパッケージごとにタグとGitHub Releaseを作る。共通処理は`.github/workflows/release-package.yml`にある
@@ -73,12 +82,12 @@
 
 - ビルド/コンパイルはUnity Editor上で行う。CLIのビルドスクリプトはない
 - Editor操作・コンパイル確認・テスト実行は`unity-coding-rules`スキルの方針に従う。公式Unity CLIのpipeline（`com.unity.pipeline`）は導入済みで、uloop（`io.github.hatayama.uloopmcp`）はpipelineで足りない操作の補完に使う
-- Playでの動作確認は`Assets/L0C_ExtensionsDemo/Scenes/SampleScene.unity`を使う。Consoleはパッケージごとのプレフィックス（`[UtageFmod]`、`[UtageAvatarEx]`）で絞る
-- テストは各パッケージの`Tests/`に置く。現在あるのはAvatarExのEditModeテスト（`XXXL0C.UtagePlugins.AvatarEx.Tests.EditMode`）だけ
+- Playでの動作確認は`Assets/L0C_ExtensionsDemo/Scenes/SampleScene.unity`を使う。Consoleはパッケージごとのプレフィックス（`[UtageFmod]`、`[UtageAvatarEx]`、`[UtageCharacterColor]`）で絞る
+- テストは各パッケージの`Tests/`に置く。現在あるのはAvatarExとCharacterColorのEditModeテスト（`XXXL0C.UtagePlugins.AvatarEx.Tests.EditMode`、`XXXL0C.UtagePlugins.CharacterColor.Tests.EditMode`）
 
 ## コーディング規約
 
 Unity/C#の規約は`unity-coding-rules`スキルに従う。このファイルには重複して書かない。
 
 - DIは使わない（VContainer未導入）。宴のイベントや差し替え用のインターフェース経由で処理を差し込む
-- ログにはパッケージごとのプレフィックス（`[UtageFmod]`、`[UtageAvatarEx]`）を付ける
+- ログにはパッケージごとのプレフィックス（`[UtageFmod]`、`[UtageAvatarEx]`、`[UtageCharacterColor]`）を付ける

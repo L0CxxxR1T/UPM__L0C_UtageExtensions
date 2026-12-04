@@ -1,0 +1,16 @@
+{
+    "name": "XXXL0C.UtagePlugins.CharacterColor",
+    "rootNamespace": "XXXL0C.UtagePlugins.CharacterColor",
+    "references": [
+        "GUID:feccedfe35683a44cbdbb1f990156165"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

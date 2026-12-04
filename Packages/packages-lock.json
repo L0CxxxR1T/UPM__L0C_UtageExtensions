@@ -326,6 +326,14 @@
         "com.unity.test-framework": "1.6.0"
       }
     },
+    "works.xxxl0c.utage-charactercolor": {
+      "version": "file:works.xxxl0c.utage-charactercolor",
+      "depth": 0,
+      "source": "embedded",
+      "dependencies": {
+        "com.unity.test-framework": "1.6.0"
+      }
+    },
     "works.xxxl0c.utage-fmod": {
       "version": "file:works.xxxl0c.utage-fmod",
       "depth": 0,

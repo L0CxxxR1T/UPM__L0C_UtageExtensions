@@ -1,0 +1,16 @@
+{
+  "name": "works.xxxl0c.utage-charactercolor",
+  "displayName": "[xxxL0C] UtageExt: CharacterColor",
+  "version": "0.1.0",
+  "unity": "6000.3",
+  "unityRelease": "25f1",
+  "description": "【宴4用】\nCharacterシートのパターンごとに固有カラーを持たせ、話しているキャラの色をUIに反映するプラグイン",
+  "dependencies": {
+    "com.unity.test-framework": "1.6.0"
+  },
+  "author": {
+    "name": "L0C_R1T",
+    "url": "https://github.com/L0CxxxR1T",
+    "email": "contact@dev.xxxl0c.works"
+  }
+}

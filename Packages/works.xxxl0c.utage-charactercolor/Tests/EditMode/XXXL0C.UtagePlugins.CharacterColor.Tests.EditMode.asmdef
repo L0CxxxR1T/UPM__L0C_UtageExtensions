@@ -1,0 +1,25 @@
+{
+    "name": "XXXL0C.UtagePlugins.CharacterColor.Tests.EditMode",
+    "rootNamespace": "XXXL0C.UtagePlugins.CharacterColor.Tests",
+    "references": [
+        "XXXL0C.UtagePlugins.CharacterColor",
+        "GUID:feccedfe35683a44cbdbb1f990156165",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
