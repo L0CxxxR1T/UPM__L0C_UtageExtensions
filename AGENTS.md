@@ -45,7 +45,7 @@
 - Voiceだけ例外で、宴がロード済みの`AudioClip`からPCMデータを取り出し、共通FMODイベント（Programmer Instrument）に流し込んで再生する（`FmodVoicePcmSoundFactory`）。このためVoiceは常にUnity側のロードが必要で、ロード抑止の対象外
 - `FmodAssetFileInterceptor`が`CustomLoadManager.OnFindAsset`に割り込み、FMOD化済みラベルの実体アセットのロードをダミー（`FmodDummyAssetFile`）に差し替えて無駄なロードを防ぐ
 - 設定はScriptableObjectの`FmodSoundSettings`（ラベル→FMODイベント対応、グループ/マスター/キャラ別VCA）。`FmodSoundSettingsEditor`がラベル未設定・重複・イベント未割り当てを検出する
-- FMODのStudio Project Path（`Assets/Plugins/FMOD/Resources/FMODStudioSettings.asset`）は作者環境の絶対パス（`F:/...`）を指している。他環境では`FMOD > Edit Settings`で設定し直す
+- FMODのStudio Project Path（`Assets/Plugins/FMOD/Resources/FMODStudioSettings.asset`）は、リポジトリの外にある作者環境のFMODプロジェクトを相対パス（`../../FmodPrj/...`）で指している。他環境では`FMOD > Edit Settings`で設定し直す
 
 ## アーキテクチャ：Googleスプレッドシートのシナリオリーダー
 
