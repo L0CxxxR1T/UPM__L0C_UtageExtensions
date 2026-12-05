@@ -15,7 +15,7 @@
 - `Packages/works.xxxl0c.utage-fmod/`: 宴のBGM/Ambience/SE/Voice再生をFMOD Studio経由に差し替える
 - `Packages/works.xxxl0c.utage-gsheets/`: Googleスプレッドシートをシナリオソースとして読み込むEditor拡張
 - `Packages/works.xxxl0c.utage-avatarex/`: Avatarのパーツ単位にブレンドモードとクリッピングマスクを追加する
-- `Packages/works.xxxl0c.utage-charactercolor/`: Characterシートのパターンごとに固有カラーを持たせ、話者の色をUIの`Graphic`に反映する
+- `Packages/works.xxxl0c.utage-charactercolor/`: Characterシートのパターンごとに固有カラーを持たせ、話者の色をUIの`Graphic`やTextMeshProの一部の文字に反映する
 
 宴はUPMパッケージではないため、`package.json`の`dependencies`に書けない。各パッケージのasmdefは`Assets/Utage/`の`Utage`/`UtageEditor`アセンブリを直接参照しており、導入先には宴を先にインポートしてもらう前提になっている。
 
@@ -67,7 +67,8 @@
 
 - 色はCharacterシートの独自列（既定`Color`）に書く。空欄のパターンは同じキャラの直前のパターンの色を引き継ぐ。表の構築と引き継ぎは、宴の設定データやエンジンに触れない`CharacterColorTable`に閉じていて、EditModeテストはここを対象にしている
 - `SpeakerColorApplier`が`AdvEngine.OnPageTextChange`を購読し、`AdvPage.CharacterInfo`の話者の色を`Graphic`のRGBに反映する。地の文や色なしのときは既定色に戻す
-- `Message Window`を指定すると、`AdvMessageWindowManager.CurrentWindow`がそのウィンドウのときだけ反映する。名前欄が非表示の間も追えるよう、購読は`Awake`/`OnDestroy`で行う
+- 話者を追う処理は`SpeakerColorTracker`にまとめ、`SpeakerColorApplier`（`Graphic`全体）と`SpeakerColorTextRange`（TMPの一部の文字）が共有する。`Message Window`を指定すると、`AdvMessageWindowManager.CurrentWindow`がそのウィンドウのときだけ反映する。名前欄が非表示の間も追えるよう、購読は`Awake`/`OnDestroy`で行う
+- `SpeakerColorTextRange`は文字列を書き換えず、`TMP_Text.OnPreRenderText`で頂点カラーを塗る。宴の`TextMeshProNovelText`は文字送りでメッシュを再生成するので、そのたびに塗り直される前提になっている
 - 宴のセーブは各ウィンドウの話者をキャラ名だけで持つ。ロード時は`OnChangeActiveWindows`でキャラ名から色を引き直すので、現在のページ以外のウィンドウはパターンが復元されない
 - パターン省略のセリフでは`CharacterInfo.Pattern`が空になるが、宴は表示中のキャラを描き直さない。このため`CharacterColorSource`は表示中の`AdvGraphicObject.LastResource`からパターンを取る
 

@@ -2,7 +2,8 @@
     "name": "XXXL0C.UtagePlugins.CharacterColor",
     "rootNamespace": "XXXL0C.UtagePlugins.CharacterColor",
     "references": [
-        "GUID:feccedfe35683a44cbdbb1f990156165"
+        "GUID:feccedfe35683a44cbdbb1f990156165",
+        "Unity.TextMeshPro"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],
