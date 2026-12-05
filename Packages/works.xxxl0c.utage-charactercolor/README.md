@@ -11,8 +11,8 @@
 - `SpeakerColorApplier`が、ページが切り替わるたびに話しているキャラの色を`Graphic`（`Image`、`Text`、`TextMeshProUGUI`など）に反映する
 - `SpeakerColorTextRange`が、TextMeshProのテキストのうち指定した範囲の文字だけに話者の色を反映する
 - メッセージウィンドウを複数使う構成では、ウィンドウごとにそのウィンドウの話者の色を反映できる
-- 地の文のページや、色が決まっていないキャラのときは、コンポーネントに設定した既定色に戻す
-- 反映するのはRGBだけで、アルファは`Graphic`側の値を保つ
+- 地の文のページや、色が決まっていないキャラ（汎用NPCなど）のときは、コンポーネントに設定した既定色を使う。地の文だけ別の色にもできる
+- 固有カラーで反映するのはRGBだけで、アルファは元の値を保つ。既定色はアルファも反映するので、地の文で透明にするといった使い方ができる
 - 宴本体（`Assets/Utage`以下）は改変しない
 
 ## 前提条件
@@ -54,10 +54,14 @@ CharacterName,NameText,Pattern,FileName,Color
 | Engine | シーンの`AdvEngine` |
 | Graphic | 色を変える`Graphic`（`Image`など） |
 | Column Name | 色を書いた列名。既定は`Color` |
-| Default Color | 地の文や、色が決まっていないキャラのときの色 |
+| Default Color | 色が決まっていないキャラのときの色。アルファも反映する |
+| Use Narration Color | オンにすると、地の文では`Default Color`の代わりに`Narration Color`を使う。オフなら地の文も`Default Color`になる |
+| Narration Color | 地の文のときの色。アルファも反映する |
 | Message Window | 色を追いかけるメッセージウィンドウのGameObject。未設定なら、どのウィンドウに表示されても現在のページの話者を反映する |
 
 `Engine`と`Graphic`は必須です。未設定だと初めて有効化したときに例外になります。
+
+固有カラーのときのアルファは、コンポーネントが起動したときの`Graphic`のアルファを使います。既定色で透明にしたあとでも、キャラのセリフになれば元のアルファに戻ります。
 
 メッセージウィンドウを1つしか使わないなら`Message Window`は空のままで構いません。複数のウィンドウを使い分けるときは、各ウィンドウの名前欄などに`SpeakerColorApplier`を付け、`Message Window`にそのウィンドウのGameObject（宴の`AdvUguiMessageWindow`が付いたもの）を指定します。宴はウィンドウをGameObject名で区別しているため、ウィンドウ同士で名前を重複させないでください。
 
@@ -75,13 +79,17 @@ TextMeshProのテキストの一部だけを固有カラーにしたいときは
 | Text | 色を変える`TMP_Text`（`TextMeshProUGUI`など） |
 | Column Name | 色を書いた列名。既定は`Color` |
 | Message Window | `SpeakerColorApplier`と同じ |
+| Use Default Color | オンにすると、色が決まっていないキャラのときに`Default Color`で塗る。オフなら元の文字色のまま表示する |
+| Default Color | 色が決まっていないキャラのときの色。アルファも反映する |
+| Use Narration Color | オンにすると、地の文では`Narration Color`で塗る。オフなら地の文も`Use Default Color`の設定に従う |
+| Narration Color | 地の文のときの色。アルファも反映する |
 | Start Index | 色を変える最初の文字の位置。0が1文字目 |
 | Length | 色を変える文字数。0なら末尾まで |
 
 - 文字の位置は表示される文字で数え、`<color>`などのリッチテキストのタグは数えません。空白も1文字に数えます
 - 範囲が文字数を超えた分は無視します。たとえば`Start Index=0`、`Length=1`なら、名前の長さに関係なく1文字目だけが色付けされます
-- 地の文や、色が決まっていないキャラのときは何もせず、元の文字色（`<color>`タグや宴の既読色を含む）のまま表示します
-- 反映するのはRGBだけで、アルファは元の文字の値を保ちます
+- 既定色を使わない設定のときは、元の文字色（`<color>`タグや宴の既読色を含む）のまま表示します
+- 固有カラーで反映するのはRGBだけで、アルファは元の文字の値を保ちます。既定色はアルファも含めて置き換えるので、`<color>`タグや既読色のアルファも上書きします
 - `<sprite>`で埋め込んだスプライトは色付けしません
 
 `Engine`と`Text`は必須です。
@@ -94,7 +102,7 @@ TextMeshProのテキストの一部だけを固有カラーにしたいときは
 
 - `SpeakerColorApplier`は`AdvEngine.OnPageTextChange`を購読し、発火のたびに`AdvPage.CharacterInfo`のキャラ名とパターン名で色を引いて`Graphic.color`に代入します
 - `Message Window`を指定したときは、そのウィンドウが現在のページのウィンドウのときだけ反映します。ほかのウィンドウに表示されたページでは色を変えません
-- `AdvMessageWindowManager`の`OnChangeActiveWindows`と`OnReset`も購読します。ウィンドウが非アクティブになったときと、エンジンのリセット時には既定色に戻します
+- `AdvMessageWindowManager`の`OnChangeActiveWindows`と`OnReset`も購読します。ウィンドウが非アクティブになったときと、エンジンのリセット時には、話者がいないものとして地の文と同じ色にします
 - `SpeakerColorTextRange`は`TMP_Text.OnPreRenderText`を購読し、メッシュをGPUへ送る直前に範囲内の文字の頂点カラーを書き換えます。文字列やリッチテキストのタグには触れないので、宴が名前や本文を書き換えても競合しません。頂点カラーはメッシュの再生成で元に戻りますが、宴の文字送りや既読色の変更による再生成のたびにこのイベントで塗り直します
 - 話者の色が変わったときは`havePropertiesChanged`を立ててメッシュを再生成させます
 - 話者を追う処理は`SpeakerColorTracker`にまとめていて、両方のコンポーネントが使っています

@@ -66,7 +66,7 @@
 ## アーキテクチャ：CharacterColor
 
 - 色はCharacterシートの独自列（既定`Color`）に書く。空欄のパターンは同じキャラの直前のパターンの色を引き継ぐ。表の構築と引き継ぎは、宴の設定データやエンジンに触れない`CharacterColorTable`に閉じていて、EditModeテストはここを対象にしている
-- `SpeakerColorApplier`が`AdvEngine.OnPageTextChange`を購読し、`AdvPage.CharacterInfo`の話者の色を`Graphic`のRGBに反映する。地の文や色なしのときは既定色に戻す
+- `SpeakerColorApplier`が`AdvEngine.OnPageTextChange`を購読し、`AdvPage.CharacterInfo`の話者の色を`Graphic`のRGBに反映する。地の文と色なしのキャラには別々の既定色を設定でき、既定色はアルファも反映する。どの色を使うかは`SpeakerColorRule`に閉じていて、EditModeテストの対象になっている
 - 話者を追う処理は`SpeakerColorTracker`にまとめ、`SpeakerColorApplier`（`Graphic`全体）と`SpeakerColorTextRange`（TMPの一部の文字）が共有する。`Message Window`を指定すると、`AdvMessageWindowManager.CurrentWindow`がそのウィンドウのときだけ反映する。名前欄が非表示の間も追えるよう、購読は`Awake`/`OnDestroy`で行う
 - `SpeakerColorTextRange`は文字列を書き換えず、`TMP_Text.OnPreRenderText`で頂点カラーを塗る。宴の`TextMeshProNovelText`は文字送りでメッシュを再生成するので、そのたびに塗り直される前提になっている
 - 宴のセーブは各ウィンドウの話者をキャラ名だけで持つ。ロード時は`OnChangeActiveWindows`でキャラ名から色を引き直すので、現在のページ以外のウィンドウはパターンが復元されない

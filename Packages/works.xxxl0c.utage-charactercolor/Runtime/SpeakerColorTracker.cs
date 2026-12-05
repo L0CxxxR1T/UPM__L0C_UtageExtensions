@@ -6,7 +6,7 @@ using Object = UnityEngine.Object;
 namespace XXXL0C.UtagePlugins.CharacterColor
 {
     /// <summary>
-    /// 話者の固有カラーを追いかけ、変わるたびに通知する。色が決まらないときは null を通知する
+    /// 話者と固有カラーを追いかけ、ページやウィンドウが変わるたびに通知する
     /// messageWindow を渡すと、そのウィンドウに表示された話者だけを追う
     /// </summary>
     internal sealed class SpeakerColorTracker : IDisposable
@@ -17,12 +17,12 @@ namespace XXXL0C.UtagePlugins.CharacterColor
         readonly AdvMessageWindowManager _windowManager;
         readonly CharacterColorSource _source;
         readonly GameObject _messageWindow;
-        readonly Action<Color?> _onChanged;
+        readonly Action<SpeakerColor> _onChanged;
         readonly Object _logContext;
 
         string _appliedLabel = "";
 
-        public SpeakerColorTracker(AdvEngine engine, string columnName, GameObject messageWindow, Action<Color?> onChanged, Object logContext)
+        public SpeakerColorTracker(AdvEngine engine, string columnName, GameObject messageWindow, Action<SpeakerColor> onChanged, Object logContext)
         {
             _engine = engine;
             _windowManager = engine.MessageWindowManager;
@@ -128,13 +128,17 @@ namespace XXXL0C.UtagePlugins.CharacterColor
         void ApplySpeaker(string characterLabel, string pattern)
         {
             _appliedLabel = characterLabel;
-            if (!string.IsNullOrEmpty(characterLabel) && _source.TryGetColor(characterLabel, pattern, out Color color))
+            if (string.IsNullOrEmpty(characterLabel))
             {
-                _onChanged(color);
+                _onChanged(SpeakerColor.None);
+            }
+            else if (_source.TryGetColor(characterLabel, pattern, out Color color))
+            {
+                _onChanged(SpeakerColor.Colored(color));
             }
             else
             {
-                _onChanged(null);
+                _onChanged(SpeakerColor.Uncolored);
             }
         }
     }
