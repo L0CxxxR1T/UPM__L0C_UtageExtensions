@@ -5,6 +5,7 @@
   "unity": "6000.3",
   "unityRelease": "25f1",
   "description": "【宴4用】\nGoogleスプレッドシート読み込みプラグイン",
+  "license": "MIT",
   "dependencies": {
     "com.unity.test-framework": "1.6.0"
   },
