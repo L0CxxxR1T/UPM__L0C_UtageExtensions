@@ -201,4 +201,4 @@ UtageとFMOD for Unityが正しく導入され、asmdefの参照設定が解決�
 
 ## ライセンス
 
-この拡張機能はUtageアセットおよびFMOD for Unityの拡張として作成されています。
+[MIT License](LICENSE.md)で公開しています。この拡張機能はUtageアセットとFMOD for Unityの拡張として作成されているため、利用には両方が必要です。UtageとFMOD for Unityは、それぞれのライセンスに従います。
