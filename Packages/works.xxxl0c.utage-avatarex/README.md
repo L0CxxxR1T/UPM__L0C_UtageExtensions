@@ -22,7 +22,7 @@ Utageノベルゲームエンジン用のAvatar機能拡張です。パーツ（
 
 ## 前提条件
 
-- Unity 6000.3.25f1 / Utage 4.3.1
+- Unity 6000.3.25f1 / Utage 4.3.1 / 4.4.0（4.3.1より前のバージョンは動作未確認です）
 - asmdef構成
   - Runtime `XXXL0C.UtagePlugins.AvatarEx` — `Utage` を参照
   - Editor `XXXL0C.UtagePlugins.AvatarEx.Editor` — `Utage` / `UtageEditor` / 上記Runtimeを参照
@@ -116,15 +116,15 @@ CharacterName,NameText,Pattern,FileName,FileType,body,eye,brow,hair,cheek
   - フォルダ逆引き（`Sprite → Category`）は `AvatarExDataCache` が `AvatarExData` ごとに1回だけ
     構築した辞書を引くのみで、毎回の線形走査はしない
   - `Normal` かつマスクなしのパーツは `Image.material` に一切触れず、Utageの既定マテリアル
-    （`null` またはRenderTexture用の `Utage/RenderTexture`）をそのまま保持する
-  - マスクを使わないパーツは `AvatarExBlendMode` × 描画先（通常Canvas / RenderTexture空間内）ごとの
-    共有マテリアルを使い回す。マスクを使うパーツのみ `(フォルダ, スロット番号)` 単位で専用マテリアルを
+    （`null`、またはUtage 4.3.1以前のRenderTexture用 `Utage/RenderTexture`）をそのまま保持する
+  - マスクを使わないパーツは `AvatarExBlendMode` × アルファの蓄積方式ごとの共有マテリアルを使い回す。
+    マスクを使うパーツのみ `(フォルダ, スロット番号)` 単位で専用マテリアルを
     キャッシュし、前回と状態が変わっていなければ `SetTexture` 等を一切呼ばずスキップする
 - シェーダー `UtageExtension/AvatarEx/BlendableUI` は1本のみで、`_ColorOp`（ブレンドモードに応じた
-  rgb前処理）と `_SrcBlendRGB`/`_DstBlendRGB`/`_SrcBlendA`/`_DstBlendA`（RGB/Alpha別のBlendステート）
-  をC#側から `Material.SetFloat` で切り替える。Alpha側のブレンド式は、RenderTexture空間内では
-  Utage本体の `Utage/RenderTexture` シェーダーと同一の式に合わせている（アルファチャンネルの
-  反転エンコード規約に追従するため）
+  rgb前処理）と `_SrcBlendRGB`/`_DstBlendRGB`（RGBのBlendステート）をC#側から `Material.SetFloat` で
+  切り替える。Alpha側は通常 `One OneMinusSrcAlpha` で不透明度を蓄積する。Utage 4.3.1以前の
+  RenderTextureだけはアルファを反転して蓄積するため、`_SrcBlendA` を `Zero` にする。どちらの方式かは、
+  Utageが `AvatarImage` に `Utage/RenderTexture` のマテリアルを設定しているかどうかで判別する
 - クリッピングマスクは専用画像を使わず、マスクソースフォルダの「現在表示中スプライト」のアルファを
   そのままシェーダーでサンプリングする。表示中スプライトは、フォルダの所属タグに指定された
   パターン名でそのフォルダから引く。パーツごとにアトラス内位置・実サイズが異なりうるため、
@@ -192,6 +192,9 @@ private メンバは見つからずボタンが無言で無反応になる（`As
   `StencilMaterial.Add` がベースマテリアルをコピーするため、コピー後の `SetTexture` 等の更新が
   反映されない可能性があります。クリッピングが必要な場合は `RectMask2D`
   （`CanvasRenderer` によるクリップ、マテリアル非改変）を使ってください
+- `RenderRect` の `Auto` は `AvatarData` の `Size` を描画範囲に使います。`Size` には最後に登録された
+  スプライトのサイズが入るため、サイズの違うパーツが混ざっていると端が切れることがあります。
+  その場合は `RenderRect` に矩形を指定してください
 - 本プロジェクトはLinearカラースペースのため、Multiply/Screenの見た目はsRGB空間でのプレビューと
   一致しません（「トラブルシューティング」参照）
 

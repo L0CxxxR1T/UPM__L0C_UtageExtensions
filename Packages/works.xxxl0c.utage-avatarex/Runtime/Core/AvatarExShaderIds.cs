@@ -13,7 +13,6 @@ namespace XXXL0C.UtagePlugins.AvatarEx
         public static readonly int SrcBlendRGB = Shader.PropertyToID("_SrcBlendRGB");
         public static readonly int DstBlendRGB = Shader.PropertyToID("_DstBlendRGB");
         public static readonly int SrcBlendA = Shader.PropertyToID("_SrcBlendA");
-        public static readonly int DstBlendA = Shader.PropertyToID("_DstBlendA");
         public static readonly int ColorOp = Shader.PropertyToID("_ColorOp");
         public static readonly int MaskCount = Shader.PropertyToID("_MaskCount");
         public static readonly int MaskInvert = Shader.PropertyToID("_MaskInvert");
@@ -63,20 +62,11 @@ namespace XXXL0C.UtagePlugins.AvatarEx
             }
         }
 
-        // Alpha側のブレンドはブレンドモードに依存せず、描画先（通常Canvas / RenderTexture空間内）だけで決まる
-        // RenderTexture空間内は Utage/RenderTexture シェーダーと同一のアルファ式に合わせる
-        public static void GetAlphaBlend(bool isRenderTextureSpace, out float srcA, out float dstA)
+        // Alpha側のブレンドはブレンドモードに依存せず、描画先のアルファの蓄積方式だけで決まる
+        // 反転して蓄積する方式（宴4.3.1以前の RenderTexture）では Utage/RenderTexture シェーダーと同じ Zero にする
+        public static float GetSrcBlendA(bool invertedAlpha)
         {
-            if (isRenderTextureSpace)
-            {
-                srcA = (float)BlendMode.Zero;
-                dstA = (float)BlendMode.OneMinusSrcAlpha;
-            }
-            else
-            {
-                srcA = (float)BlendMode.One;
-                dstA = (float)BlendMode.OneMinusSrcAlpha;
-            }
+            return (float)(invertedAlpha ? BlendMode.Zero : BlendMode.One);
         }
     }
 }

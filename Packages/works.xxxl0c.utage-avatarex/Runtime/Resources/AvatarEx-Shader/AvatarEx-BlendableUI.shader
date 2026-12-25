@@ -12,7 +12,6 @@ Shader "UtageExtension/AvatarEx/BlendableUI"
 		[HideInInspector] _SrcBlendRGB ("__srcRGB", Float) = 5
 		[HideInInspector] _DstBlendRGB ("__dstRGB", Float) = 10
 		[HideInInspector] _SrcBlendA ("__srcA", Float) = 1
-		[HideInInspector] _DstBlendA ("__dstA", Float) = 10
 		[HideInInspector] _ColorOp ("__colorOp", Float) = 0
 
 
@@ -63,8 +62,8 @@ Shader "UtageExtension/AvatarEx/BlendableUI"
 		Lighting Off
 		ZWrite Off
 		ZTest [unity_GUIZTestMode]
-		// RGBとAlphaで別々のブレンド式を使う（RenderTexture併用時のUtage独自アルファ規約に対応するため）
-		Blend [_SrcBlendRGB] [_DstBlendRGB], [_SrcBlendA] [_DstBlendA]
+		// Alphaは通常 One で不透明度を蓄積し、宴4.3.1以前のRenderTextureでは Zero で反転したα（透明度）を蓄積する
+		Blend [_SrcBlendRGB] [_DstBlendRGB], [_SrcBlendA] OneMinusSrcAlpha
 		ColorMask [_ColorMask]
 
 		Pass

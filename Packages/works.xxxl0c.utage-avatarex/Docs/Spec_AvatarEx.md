@@ -165,20 +165,22 @@ public enum AvatarExBlendMode
 
 uGUI 用シェーダー1本に対し、`Blend` ステートをプロパティ参照で指定する方式を採る（モード追加時も
 シェーダーは1本のまま、enum とマッピングの追加のみで済む）。ただし以下2点の理由から、
-単純な `Blend [_SrcBlend] [_DstBlend]` の2プロパティだけでは不十分と判明したため、RGB用/Alpha用を
-分離し、色の前処理プロパティを追加する。
+RGB用とAlpha用のブレンド式を分け、色の前処理プロパティを追加する。
 
 - **透過パーツでの破綻**: パーツ画像はストレートアルファ（透明領域は概ね `rgb=0, a=0`）の PNG。
   これに対し単純な `Blend DstColor Zero`（乗算）を適用すると、透明領域で `dst*0` となり
   **矩形全体が真っ黒になる**。`Additive`/`Screen` も同様にアルファを考慮しないと不自然になる。
   → フラグメントシェーダー側で `_ColorOp` に応じた rgb の前処理を行ってから固定の Blend ステートに
   渡す（乗算は `rgb = lerp(1, rgb, a)`、加算・スクリーンは `rgb *= a` のプリマルチプライ）。
-- **RenderTexture 併用時のアルファ規約**: `EnableRenderTexture` 有効時、Utage は `Utage/RenderTexture`
-  シェーダー（`Blend SrcAlpha OneMinusSrcAlpha, Zero OneMinusSrcAlpha`）で全パーツを描画し、
-  RenderTexture のアルファチャンネルを「1 − カバレッジ」として蓄積する独自規約を使っている
-  （後段の `Utage-DrawByRenderTexture.shader` が `color.a = (1-color.a)*IN.color.a` で復元する）。
-  AvatarEx のパーツ別マテリアルもこの規約に乗る必要があるため、RGB 用と Alpha 用で別々の
-  Blend 式を持たせる。
+  前処理でrgbが確定するため、アルファを変えるクリッピングマスクと `RectMask2D` のクリップは
+  前処理より先に適用する（後に適用すると `Normal` 以外でrgbに反映されない）。
+- **RenderTexture 併用時のアルファ規約**: Utage 4.4.0 以降は、透明 (0,0,0,0) でクリアした
+  RenderTexture に各パーツを描き、「乗算済みの色＋通常のα」として `Utage/DrawByRenderTexture` で
+  表示する。RGB のブレンド式はモードごとに変わるが、アルファには常に不透明度を蓄積する必要が
+  あるため、Alpha 側は `One OneMinusSrcAlpha` にする。通常 Canvas でも同じ式でよい。
+  4.3.1 以前は `Utage/RenderTexture` シェーダーで描き、アルファを反転（1 − 不透明度）して蓄積する
+  別の規約だったため、Alpha 側を `Zero OneMinusSrcAlpha` にする。4.4.0 以降の Utage はこのシェーダーを
+  使わないので、`AvatarImage.Material` のシェーダーが `Utage/RenderTexture` かどうかで規約を判別する。
 
 ```
 Shader "UtageExtension/AvatarEx/BlendableUI"
@@ -188,7 +190,6 @@ Shader "UtageExtension/AvatarEx/BlendableUI"
         [HideInInspector] _SrcBlendRGB("__srcRGB", Float) = 5   // SrcAlpha
         [HideInInspector] _DstBlendRGB("__dstRGB", Float) = 10  // OneMinusSrcAlpha
         [HideInInspector] _SrcBlendA("__srcA", Float) = 1       // One
-        [HideInInspector] _DstBlendA("__dstA", Float) = 10      // OneMinusSrcAlpha
         [HideInInspector] _ColorOp("__colorOp", Float) = 0      // 0=None 1=Premultiply(rgb*=a) 2=LerpToWhite
         _MainTex("Sprite Texture", 2D) = "white" {}
         _Color("Tint", Color) = (1,1,1,1)
@@ -208,7 +209,7 @@ Shader "UtageExtension/AvatarEx/BlendableUI"
     SubShader
     {
         Tags { "Queue"="Transparent" "RenderType"="Transparent" "CanUseSpriteAtlas"="True" }
-        Blend [_SrcBlendRGB] [_DstBlendRGB], [_SrcBlendA] [_DstBlendA]
+        Blend [_SrcBlendRGB] [_DstBlendRGB], [_SrcBlendA] OneMinusSrcAlpha
         Pass { ... }
     }
 }
@@ -223,13 +224,6 @@ OneMinusDstColor=6, OneMinusSrcAlpha=10）:
 | Multiply | 2 | `rgb = lerp(1, rgb, a)` | DstColor(2) | Zero(0) |
 | Additive | 1 | `rgb *= a` | One(1) | One(1) |
 | Screen | 1 | `rgb *= a` | OneMinusDstColor(6) | One(1) |
-
-Alpha側のブレンド（ブレンドモードに依存せず、描画先で決まる）:
-
-| 描画先 | `_SrcBlendA` | `_DstBlendA` |
-|---|---|---|
-| 通常 Canvas | One(1) | OneMinusSrcAlpha(10) |
-| RenderTexture 空間内 | Zero(0) | OneMinusSrcAlpha(10)（`Utage/RenderTexture` と同一式） |
 
 - `_MaskXform` はメインスプライトのUVをマスクスプライトのUVへ直接写すアフィン変換（scale.xy,
   offset.zw）。C# 側で「メインUV→メイン矩形→マスク矩形（実サイズ比 `rect.size / pixelsPerUnit`
@@ -246,10 +240,10 @@ Alpha側のブレンド（ブレンドモードに依存せず、描画先で決
 
 ### 5.2 マテリアル管理方針
 
-- **マスクを使わないパーツ**: `AvatarExBlendMode` の値ごと・描画先（通常Canvas / RenderTexture空間内）
-  ごとに **共有マテリアル**（static にキャッシュした計8種のインスタンス、`_MaskCount=0`）を使い回す。
+- **マスクを使わないパーツ**: `AvatarExBlendMode` の値 × アルファの蓄積方式ごとに
+  **共有マテリアル**（static にキャッシュした計8種のインスタンス、`_MaskCount=0`）を使い回す。
   さらに `Normal` かつマスクなしのパーツは `Image.material` に一切触れず、Utage が設定した既定
-  マテリアル（`null` または RenderTexture 有効時の `Utage/RenderTexture`）をそのまま保持する
+  マテリアル（`null` または 4.3.1 以前の `Utage/RenderTexture`）をそのまま保持する
   （既存挙動を完全に保持し、回帰を避ける）。
 - **マスクを使うパーツ**: マスクソースのテクスチャが表示中パターンに応じて変わるため、
   `(フォルダ, スロット番号)` の組ごとに固有のマテリアルインスタンスを1つ生成してキャッシュし、
@@ -274,9 +268,6 @@ AvatarExData`）を取得し、`AvatarImage` の子（`childRoot`。private プ�
 
 0. `avatar.AvatarData` が `AvatarExData` でなければ何もしない（`FileType=Avatar` の差し替えで通常の
    `AvatarData` が渡された場合も、ここで素の Avatar と同じ表示になる）。
-   自身が RenderTexture 空間内（`AdvGraphicObjectAvatarEx` から渡される `isRenderTextureSpace`
-   フラグ、または `GetComponentInParent<AdvRenderTextureSpace>()` での自動判定）かどうかを
-   保持しておき、5.1節のAlpha側ブレンド選択に使う。
 1. `Image.sprite` の参照同一性で所属フォルダを特定する（`AvatarExDataCache` が事前構築した
    `Sprite → Category` 辞書を引くのみ。線形走査はしない）。
 2. 対応する `FolderExtraSetting` を引く。無ければ `Normal` / マスクなし扱い（`Image.material` に
@@ -297,7 +288,7 @@ AvatarExData`）を取得し、`AvatarImage` の子（`childRoot`。private プ�
          false`。反転していない＝「何も無ければ隠す」が自然なため）。
        - `InvertMask == true` のとき: `_MaskCount=0`（マスクなし）として **全面表示** する
          （反転した結果 `1-0=1` になるべきところを非表示にしては矛盾するため）。
-4. `BlendMode` と 描画先（通常Canvas / RenderTexture空間内）に応じて共有／専用マテリアルを選択し、
+4. `BlendMode` とアルファの蓄積方式に応じて共有／専用マテリアルを選択し、
    `Image.material` に設定する（`InvertMask` は `_MaskInvert` としてマテリアルに渡す）。
    前回適用した状態（sprite / mask / count / invert / mode）と変化がなければ、`SetTexture` 等を
    一切呼ばずスキップする（口パク中の高頻度呼び出しに対する負荷対策）。

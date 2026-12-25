@@ -20,4 +20,4 @@ jobs:
       package-dir: Packages/works.xxxl0c.utage-avatarex
       tag-prefix: utage-avatarex-
       prerequisites: |
-        - 宴(Utage) 4.3.1: Asset Store から購入し、あらかじめプロジェクトにインポートしてください
+        - 宴(Utage) 4.3.1 / 4.4.0: Asset Store から購入し、あらかじめプロジェクトにインポートしてください

@@ -4,7 +4,7 @@ namespace XXXL0C.UtagePlugins.AvatarEx
 {
     /// <summary>
     /// AvatarEx-BlendableUI マテリアルの生成・キャッシュ
-    /// マスクを使わないパーツは BlendMode×描画先(通常Canvas/RenderTexture空間内) ごとの共有マテリアルを使い回し、
+    /// マスクを使わないパーツは BlendMode×アルファの蓄積方式 ごとの共有マテリアルを使い回し、
     /// マスクを使うパーツのみ個別インスタンスを生成する。OnPostRefresh（口パク中は約10Hz）から
     /// 呼ばれる前提のため、キャッシュ済みなら new Material しない
     /// </summary>
@@ -15,7 +15,7 @@ namespace XXXL0C.UtagePlugins.AvatarEx
 
         static Shader cachedShader;
         static bool shaderLoadFailedLogged;
-        static Material[,] shared; // [blendMode, isRenderTextureSpace(0/1)]
+        static Material[,] shared; // [blendMode, invertedAlpha(0/1)]
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
@@ -43,7 +43,7 @@ namespace XXXL0C.UtagePlugins.AvatarEx
         /// <summary>
         /// マスクを使わないパーツ用の共有マテリアルを取得する（存在しなければ生成してキャッシュ）
         /// </summary>
-        public static Material GetShared(AvatarExBlendMode mode, bool isRenderTextureSpace)
+        public static Material GetShared(AvatarExBlendMode mode, bool invertedAlpha)
         {
             Shader shader = GetShader();
             if (shader == null)
@@ -57,14 +57,14 @@ namespace XXXL0C.UtagePlugins.AvatarEx
             }
 
             int modeIndex = (int)mode;
-            int rtIndex = isRenderTextureSpace ? 1 : 0;
-            Material material = shared[modeIndex, rtIndex];
+            int alphaIndex = invertedAlpha ? 1 : 0;
+            Material material = shared[modeIndex, alphaIndex];
             if (material == null)
             {
                 material = new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
-                ApplyBlendMode(material, mode, isRenderTextureSpace);
+                ApplyBlendMode(material, mode, invertedAlpha);
                 material.SetFloat(AvatarExShaderIds.MaskCount, 0f);
-                shared[modeIndex, rtIndex] = material;
+                shared[modeIndex, alphaIndex] = material;
             }
             return material;
         }
@@ -72,7 +72,7 @@ namespace XXXL0C.UtagePlugins.AvatarEx
         /// <summary>
         /// マスクを使うパーツ用のマテリアルインスタンスを新規生成する（呼び出し側でキャッシュして使い回すこと）
         /// </summary>
-        public static Material CreateMasked(AvatarExBlendMode mode, bool isRenderTextureSpace)
+        public static Material CreateMasked(AvatarExBlendMode mode, bool invertedAlpha)
         {
             Shader shader = GetShader();
             if (shader == null)
@@ -80,20 +80,17 @@ namespace XXXL0C.UtagePlugins.AvatarEx
                 return null;
             }
             Material material = new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
-            ApplyBlendMode(material, mode, isRenderTextureSpace);
+            ApplyBlendMode(material, mode, invertedAlpha);
             return material;
         }
 
-        public static void ApplyBlendMode(Material material, AvatarExBlendMode mode, bool isRenderTextureSpace)
+        public static void ApplyBlendMode(Material material, AvatarExBlendMode mode, bool invertedAlpha)
         {
             AvatarExShaderIds.ColorBlendPreset preset = AvatarExShaderIds.GetColorBlend(mode);
             material.SetFloat(AvatarExShaderIds.ColorOp, preset.ColorOp);
             material.SetFloat(AvatarExShaderIds.SrcBlendRGB, preset.SrcRGB);
             material.SetFloat(AvatarExShaderIds.DstBlendRGB, preset.DstRGB);
-
-            AvatarExShaderIds.GetAlphaBlend(isRenderTextureSpace, out float srcA, out float dstA);
-            material.SetFloat(AvatarExShaderIds.SrcBlendA, srcA);
-            material.SetFloat(AvatarExShaderIds.DstBlendA, dstA);
+            material.SetFloat(AvatarExShaderIds.SrcBlendA, AvatarExShaderIds.GetSrcBlendA(invertedAlpha));
         }
     }
 }

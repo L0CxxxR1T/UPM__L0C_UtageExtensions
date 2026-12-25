@@ -14,6 +14,8 @@ namespace XXXL0C.UtagePlugins.AvatarEx
     [DisallowMultipleComponent]
     public sealed class AvatarExPostProcessor : MonoBehaviour
     {
+        const string LegacyRenderTextureShaderName = "Utage/RenderTexture";
+
         // マスクを使うパーツ 1件分のマテリアルと、前回適用した状態（変更検知用）
         sealed class MaskedMaterialEntry
         {
@@ -23,11 +25,13 @@ namespace XXXL0C.UtagePlugins.AvatarEx
             public int LastMaskCount = -1;
             public bool LastInvert;
             public AvatarExBlendMode LastBlendMode;
+            public bool LastInvertedAlpha;
             public bool Initialized;
         }
 
         AvatarImage avatar;
-        bool isRenderTextureSpace;
+        Material lastAvatarMaterial;
+        bool invertedAlpha;
         Transform childRoot;
 
         readonly List<Image> childImages = new List<Image>();
@@ -39,14 +43,13 @@ namespace XXXL0C.UtagePlugins.AvatarEx
         /// <summary>
         /// AdvGraphicObjectAvatarEx.AddGraphicComponentOnInit から呼ばれる
         /// </summary>
-        public void Initialize(AvatarImage avatar, bool isRenderTextureSpace)
+        public void Initialize(AvatarImage avatar)
         {
             if (this.avatar != null)
             {
                 this.avatar.OnPostRefresh.RemoveListener(OnPostRefresh);
             }
             this.avatar = avatar;
-            this.isRenderTextureSpace = isRenderTextureSpace;
             if (this.avatar != null)
             {
                 this.avatar.OnPostRefresh.AddListener(OnPostRefresh);
@@ -92,11 +95,27 @@ namespace XXXL0C.UtagePlugins.AvatarEx
             childImages.Clear();
             childRoot.GetComponentsInChildren(false, childImages);
 
+            if (avatar.Material != lastAvatarMaterial)
+            {
+                // シェーダー名の取得は文字列を確保するため、マテリアルが変わったときだけ判別する
+                lastAvatarMaterial = avatar.Material;
+                invertedAlpha = UsesInvertedAlpha(lastAvatarMaterial);
+            }
             folderSlotCounter.Clear();
             foreach (Image image in childImages)
             {
                 ApplyPart(avatarExData, cache, image);
             }
+        }
+
+        /// <summary>
+        /// パーツの描画先が、アルファを反転して蓄積する RenderTexture かどうかを返す。
+        /// 宴4.3.1以前は RenderTexture 併用時に AvatarImage へ Utage/RenderTexture のマテリアルを設定し、
+        /// 4.4.0以降は設定しないため、宴のバージョンを見なくてもこれで判別できる
+        /// </summary>
+        internal static bool UsesInvertedAlpha(Material avatarMaterial)
+        {
+            return avatarMaterial != null && avatarMaterial.shader.name == LegacyRenderTextureShaderName;
         }
 
         void ApplyPart(AvatarExData avatarExData, AvatarExDataCache cache, Image image)
@@ -120,7 +139,7 @@ namespace XXXL0C.UtagePlugins.AvatarEx
 
             if (blendMode == AvatarExBlendMode.Normal && !requestedMask)
             {
-                // Utage の既定マテリアル（null や RenderTexture 用）をそのまま保持する
+                // AvatarImage が設定したマテリアルをそのまま保持する
                 image.enabled = true;
                 return;
             }
@@ -133,7 +152,7 @@ namespace XXXL0C.UtagePlugins.AvatarEx
             if (!requestedMask)
             {
                 image.enabled = true;
-                Material sharedMaterial = AvatarExMaterialCache.GetShared(blendMode, isRenderTextureSpace);
+                Material sharedMaterial = AvatarExMaterialCache.GetShared(blendMode, invertedAlpha);
                 if (sharedMaterial != null)
                 {
                     image.material = sharedMaterial;
@@ -150,7 +169,7 @@ namespace XXXL0C.UtagePlugins.AvatarEx
                     avatarExData);
 
                 image.enabled = true;
-                Material fallbackMaterial = AvatarExMaterialCache.GetShared(blendMode, isRenderTextureSpace);
+                Material fallbackMaterial = AvatarExMaterialCache.GetShared(blendMode, invertedAlpha);
                 if (fallbackMaterial != null)
                 {
                     image.material = fallbackMaterial;
@@ -162,7 +181,7 @@ namespace XXXL0C.UtagePlugins.AvatarEx
             {
                 // 描画領域が無いスプライトはマスクをかけても見た目が変わらない
                 image.enabled = true;
-                Material emptyFallback = AvatarExMaterialCache.GetShared(blendMode, isRenderTextureSpace);
+                Material emptyFallback = AvatarExMaterialCache.GetShared(blendMode, invertedAlpha);
                 if (emptyFallback != null)
                 {
                     image.material = emptyFallback;
@@ -195,7 +214,7 @@ namespace XXXL0C.UtagePlugins.AvatarEx
 
                 // 反転時は 1-0=1 で全面表示になるべきなので、マスクなし扱いで通常表示する
                 image.enabled = true;
-                Material invertedFallback = AvatarExMaterialCache.GetShared(blendMode, isRenderTextureSpace);
+                Material invertedFallback = AvatarExMaterialCache.GetShared(blendMode, invertedAlpha);
                 if (invertedFallback != null)
                 {
                     image.material = invertedFallback;
@@ -216,7 +235,7 @@ namespace XXXL0C.UtagePlugins.AvatarEx
             (string folder, int slotIndex) key = (folder, slotIndex);
             if (!maskedMaterials.TryGetValue(key, out MaskedMaterialEntry entry))
             {
-                entry = new MaskedMaterialEntry { Material = AvatarExMaterialCache.CreateMasked(blendMode, isRenderTextureSpace) };
+                entry = new MaskedMaterialEntry { Material = AvatarExMaterialCache.CreateMasked(blendMode, invertedAlpha) };
                 maskedMaterials[key] = entry;
             }
             if (entry.Material == null)
@@ -228,7 +247,8 @@ namespace XXXL0C.UtagePlugins.AvatarEx
                 || entry.LastTargetSprite != targetSprite
                 || entry.LastMaskCount != maskCount
                 || entry.LastInvert != invert
-                || entry.LastBlendMode != blendMode;
+                || entry.LastBlendMode != blendMode
+                || entry.LastInvertedAlpha != invertedAlpha;
 
             if (!changed)
             {
@@ -248,9 +268,9 @@ namespace XXXL0C.UtagePlugins.AvatarEx
                 return entry.Material;
             }
 
-            if (entry.LastBlendMode != blendMode || !entry.Initialized)
+            if (entry.LastBlendMode != blendMode || entry.LastInvertedAlpha != invertedAlpha || !entry.Initialized)
             {
-                AvatarExMaterialCache.ApplyBlendMode(entry.Material, blendMode, isRenderTextureSpace);
+                AvatarExMaterialCache.ApplyBlendMode(entry.Material, blendMode, invertedAlpha);
             }
 
             for (int i = 0; i < AvatarExData.MaxClipMaskSources; i++)
@@ -271,6 +291,7 @@ namespace XXXL0C.UtagePlugins.AvatarEx
             entry.LastMaskCount = maskCount;
             entry.LastInvert = invert;
             entry.LastBlendMode = blendMode;
+            entry.LastInvertedAlpha = invertedAlpha;
             entry.Initialized = true;
 
             return entry.Material;
