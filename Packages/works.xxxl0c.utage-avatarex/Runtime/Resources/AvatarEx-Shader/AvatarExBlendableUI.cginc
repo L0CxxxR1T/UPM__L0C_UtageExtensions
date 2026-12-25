@@ -71,20 +71,6 @@ fixed4 frag(v2f IN) : SV_Target
 {
 	half4 color = (tex2D(_MainTex, IN.texcoord) + _TextureSampleAdd) * IN.color;
 
-	// ブレンドモードごとの色前処理
-	// ストレートアルファの透過パーツ画像に固定Blendステートをそのまま適用すると
-	// 透明部分が黒くなる（Multiply）等の破綻が起きるため、rgbを事前加工する
-	if (_ColorOp > 1.5)
-	{
-		// Multiply: 透明部分を白へ寄せてから乗算ブレンドに渡す
-		color.rgb = lerp(half3(1, 1, 1), color.rgb, color.a);
-	}
-	else if (_ColorOp > 0.5)
-	{
-		// Additive / Screen: アルファをrgbへプリマルチプライ
-		color.rgb *= color.a;
-	}
-
 	// クリッピングマスク（最大3ソースのOR=max合成、UVはアトラス位置・サイズ・トリム量の差を吸収してリマップ済み）
 	if (_MaskCount > 0.5)
 	{
@@ -104,6 +90,21 @@ fixed4 frag(v2f IN) : SV_Target
 	#ifdef UNITY_UI_CLIP_RECT
 	color.a *= UnityGet2DClipping(IN.worldPosition.xy, _ClipRect);
 	#endif
+
+	// ブレンドモードごとの色前処理
+	// ストレートアルファの透過パーツ画像に固定Blendステートをそのまま適用すると
+	// 透明部分が黒くなる（Multiply）等の破綻が起きるため、rgbを事前加工する
+	// rgbはここで確定するため、アルファを変えるマスクとクリップは必ずこれより前に適用する
+	if (_ColorOp > 1.5)
+	{
+		// Multiply: 透明部分を白へ寄せてから乗算ブレンドに渡す
+		color.rgb = lerp(half3(1, 1, 1), color.rgb, color.a);
+	}
+	else if (_ColorOp > 0.5)
+	{
+		// Additive / Screen: アルファをrgbへプリマルチプライ
+		color.rgb *= color.a;
+	}
 
 	#ifdef UNITY_UI_ALPHACLIP
 	clip(color.a - 0.001);
