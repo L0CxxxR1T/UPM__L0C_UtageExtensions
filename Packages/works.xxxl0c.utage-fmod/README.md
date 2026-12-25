@@ -15,7 +15,8 @@ Utageノベルゲームエンジン用のFMOD Studio統合拡張機能です。B
 
 ## 前提条件
 
-- Unity 6000.3.25f1 / Utage 4.3.1 / FMOD for Unity 2.03
+- Unity 6000.3.25f1 / Utage 4.3.1 / 4.4.0 / FMOD for Unity 2.03
+- ボイスを使う場合は、`Project Settings > Audio` の `Disable Unity Audio` をオフにする（オンだとAudioClipからPCMデータを取り出せず、ボイスが鳴りません）
 - asmdef構成
   - Runtime `XXXL0C.UtagePlugins.FMOD` — `Utage` と `FMODUnity` を参照
   - Editor `XXXL0C.UtagePlugins.FMOD.Editor` — `FMODUnity` と上記Runtimeを参照（`includePlatforms: ["Editor"]`）
@@ -102,6 +103,7 @@ FmodParam,Pitch,1.2,Se,爆発              Seのラベル「爆発」で再生�
 
 補足:
 - 即時設定（Arg6省略/0）はFMOD Studio側のSeek Speedを尊重します。補間中（Arg6>0）は毎フレーム値を送るため強制的に即時反映（ignoreSeekSpeed）になります
+- Utage 4.4.0以降の `StopEffect` を実行すると、補間中のパラメータはその時点の値で止まります。`SkipEffect` では最終値になります
 - Labeled Parameterは補間に対応していません。Arg6を指定していた場合は警告を出して即時設定にフォールバックします
 - 対象グループに該当インスタンスが1本もない場合はエラーではなく警告ログのみです（コマンド自体は失敗しません）
 - パラメータはコマンド実行時点で再生中のインスタンスにのみ適用されます。後から再生されたインスタンスには引き継がれません
@@ -156,6 +158,7 @@ FmodParam,Pitch,1.2,Se,爆発              Seのラベル「爆発」で再生�
 
 ### ボイスが鳴らない
 
+- `Project Settings > Audio` の `Disable Unity Audio` がオフになっているか確認する
 - ボイス用イベントにProgrammer Instrumentが1つ配置されているか確認する
 - `Voice Event` が設定済みか確認する
 - Consoleに `AudioClipが取得できません` / `PCMデータを取得できませんでした` が出ていないか確認する（Utage側のロードが完了する前に再生しようとしている可能性があります）

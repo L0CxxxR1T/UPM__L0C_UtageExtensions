@@ -102,6 +102,12 @@ namespace XXXL0C.UtagePlugins.FMOD
             }
         }
 
+        /// <summary>補間を取り消し、パラメータをその時点の値のまま残す</summary>
+        public void Stop(string groupName, string label, string paramName)
+        {
+            _tweens.Remove(MakeKey(groupName, label, paramName));
+        }
+
         public void Update(float deltaTime)
         {
             if (_tweens.Count == 0)

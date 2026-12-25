@@ -306,6 +306,12 @@ namespace XXXL0C.UtagePlugins.FMOD
             _parameterController.CompleteImmediately(groupName, label, paramName);
         }
 
+        /// <summary>進行中の補間があれば、その時点の値のまま止める</summary>
+        public void StopParameterTween(string groupName, string label, string paramName)
+        {
+            _parameterController.Stop(groupName, label, paramName);
+        }
+
         private FmodSoundGroup GetGroupIfExists(string groupName)
         {
             return _groups.TryGetValue(groupName, out FmodSoundGroup group) ? group : null;

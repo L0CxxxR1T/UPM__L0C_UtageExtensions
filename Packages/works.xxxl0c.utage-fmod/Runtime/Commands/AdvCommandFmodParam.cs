@@ -108,6 +108,12 @@ namespace XXXL0C.UtagePlugins.FMOD
             _system?.SkipParameterTween(_groupName, _instanceLabel, _paramName);
         }
 
+        // 宴4.3.1のIAdvCommandEffectには無いメンバー。4.4.0以降のStopEffectコマンドから呼ばれる
+        public void OnEffectStop()
+        {
+            _system?.StopParameterTween(_groupName, _instanceLabel, _paramName);
+        }
+
         public void OnEffectFinalize()
         {
             _engine = null;
